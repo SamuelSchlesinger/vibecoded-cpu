@@ -1,14 +1,27 @@
 .PHONY: test rust-test rust-lint rtl-test formal z3 lint clean
 
 BUILD_DIR := build
+
+# Source sets mirror the reviewable RTL composition boundaries.
 INTEGRITY_RTL := rtl/c256_integrity.sv rtl/c256_integrity_check.sv \
 	rtl/c256_wide_integrity_encode.sv rtl/c256_wide_integrity_check.sv
-CORE_RTL := $(INTEGRITY_RTL) rtl/c256_exec.sv rtl/c256_decode.sv \
-	rtl/c256_control.sv rtl/c256_wipe_control.sv rtl/c256_protected_register.sv \
-	rtl/c256_register_file.sv rtl/c256_core.sv
+REGISTER_RTL := $(INTEGRITY_RTL) rtl/c256_wipe_control.sv \
+	rtl/c256_protected_register.sv rtl/c256_register_file.sv
+CORE_RTL := $(REGISTER_RTL) rtl/c256_exec.sv rtl/c256_decode.sv \
+	rtl/c256_control.sv rtl/c256_core.sv
 MACHINE_RTL := $(CORE_RTL) rtl/c256_program_memory.sv \
 	rtl/c256_data_memory.sv rtl/c256_machine.sv
-MASKED_RTL := rtl/c256_masked_and_comb.sv rtl/c256_masked_and.sv
+MASKED_AND_RTL := rtl/c256_masked_and_comb.sv rtl/c256_masked_and.sv
+MASKED_REGISTER_RTL := $(REGISTER_RTL) rtl/c256_masked_register_file.sv
+MASKED_CORE_RTL := $(MASKED_REGISTER_RTL) rtl/c256_decode.sv \
+	rtl/c256_control.sv rtl/c256_masked_decode.sv rtl/c256_masked_exec.sv \
+	$(MASKED_AND_RTL) rtl/c256_masked_core.sv
+
+VERILATOR_BUILD_FLAGS := --cc --exe --build \
+	-CFLAGS -Wno-unknown-warning-option
+VERIFICATION_DEFINES := -DC256_VERIFICATION -DC256_FAULT_INJECTION
+
+# Verilated test artifacts.
 OBJ_DIR := $(BUILD_DIR)/obj_dir
 RTL_SIM := $(OBJ_DIR)/Vc256_exec
 CORE_OBJ_DIR := $(BUILD_DIR)/core_obj_dir
@@ -17,6 +30,10 @@ MACHINE_OBJ_DIR := $(BUILD_DIR)/machine_obj_dir
 MACHINE_SIM := $(MACHINE_OBJ_DIR)/Vc256_machine
 MASKED_OBJ_DIR := $(BUILD_DIR)/masked_obj_dir
 MASKED_SIM := $(MASKED_OBJ_DIR)/Vc256_masked_and
+MASKED_REGISTER_OBJ_DIR := $(BUILD_DIR)/masked_register_obj_dir
+MASKED_REGISTER_SIM := $(MASKED_REGISTER_OBJ_DIR)/Vc256_masked_register_file
+MASKED_CORE_OBJ_DIR := $(BUILD_DIR)/masked_core_obj_dir
+MASKED_CORE_SIM := $(MASKED_CORE_OBJ_DIR)/Vc256_masked_core
 
 test: rust-lint rust-test lint rtl-test formal z3
 
@@ -32,39 +49,58 @@ lint:
 	verilator --lint-only --Wall --Wno-fatal --top-module c256_machine \
 		$(MACHINE_RTL)
 	verilator --lint-only --Wall --Wno-fatal --top-module c256_masked_and \
-		$(MASKED_RTL)
+		$(MASKED_AND_RTL)
+	verilator --lint-only --Wall --Wno-fatal --top-module c256_masked_register_file \
+		$(MASKED_REGISTER_RTL)
+	verilator --lint-only --Wall --Wno-fatal --top-module c256_masked_core \
+		$(MASKED_CORE_RTL)
 
 $(RTL_SIM): rtl/c256_exec.sv sim/c256_exec_main.cpp Makefile
 	mkdir -p $(BUILD_DIR)
-	verilator --cc --exe --build --Mdir $(OBJ_DIR) --top-module c256_exec \
-		-CFLAGS -Wno-unknown-warning-option rtl/c256_exec.sv sim/c256_exec_main.cpp
+	verilator $(VERILATOR_BUILD_FLAGS) --Mdir $(OBJ_DIR) \
+		--top-module c256_exec rtl/c256_exec.sv sim/c256_exec_main.cpp
 
 $(CORE_SIM): $(CORE_RTL) sim/c256_core_main.cpp Makefile
 	mkdir -p $(BUILD_DIR)
-	verilator --cc --exe --build --Mdir $(CORE_OBJ_DIR) --top-module c256_core \
-		-DC256_VERIFICATION -DC256_FAULT_INJECTION -CFLAGS -Wno-unknown-warning-option \
-		$(CORE_RTL) \
-		sim/c256_core_main.cpp
+	verilator $(VERILATOR_BUILD_FLAGS) --Mdir $(CORE_OBJ_DIR) \
+		--top-module c256_core $(VERIFICATION_DEFINES) \
+		$(CORE_RTL) sim/c256_core_main.cpp
 
 $(MACHINE_SIM): $(MACHINE_RTL) sim/c256_machine_main.cpp Makefile
 	mkdir -p $(BUILD_DIR)
-	verilator --cc --exe --build --Mdir $(MACHINE_OBJ_DIR) --top-module c256_machine \
-		-DC256_VERIFICATION -DC256_FAULT_INJECTION -CFLAGS -Wno-unknown-warning-option \
+	verilator $(VERILATOR_BUILD_FLAGS) --Mdir $(MACHINE_OBJ_DIR) \
+		--top-module c256_machine $(VERIFICATION_DEFINES) \
 		$(MACHINE_RTL) sim/c256_machine_main.cpp
 
-$(MASKED_SIM): $(MASKED_RTL) sim/c256_masked_and_main.cpp Makefile
+$(MASKED_SIM): $(MASKED_AND_RTL) sim/c256_masked_and_main.cpp Makefile
 	mkdir -p $(BUILD_DIR)
-	verilator --cc --exe --build --Mdir $(MASKED_OBJ_DIR) \
-		--top-module c256_masked_and -CFLAGS -Wno-unknown-warning-option \
-		$(MASKED_RTL) sim/c256_masked_and_main.cpp
+	verilator $(VERILATOR_BUILD_FLAGS) --Mdir $(MASKED_OBJ_DIR) \
+		--top-module c256_masked_and \
+		$(MASKED_AND_RTL) sim/c256_masked_and_main.cpp
 
-rtl-test: $(RTL_SIM) $(CORE_SIM) $(MACHINE_SIM) $(MASKED_SIM)
+$(MASKED_REGISTER_SIM): $(MASKED_REGISTER_RTL) \
+		sim/c256_masked_register_file_main.cpp Makefile
+	mkdir -p $(BUILD_DIR)
+	verilator $(VERILATOR_BUILD_FLAGS) --Mdir $(MASKED_REGISTER_OBJ_DIR) \
+		--top-module c256_masked_register_file $(VERIFICATION_DEFINES) \
+		$(MASKED_REGISTER_RTL) sim/c256_masked_register_file_main.cpp
+
+$(MASKED_CORE_SIM): $(MASKED_CORE_RTL) sim/c256_masked_core_main.cpp Makefile
+	mkdir -p $(BUILD_DIR)
+	verilator $(VERILATOR_BUILD_FLAGS) --Mdir $(MASKED_CORE_OBJ_DIR) \
+		--top-module c256_masked_core $(VERIFICATION_DEFINES) \
+		$(MASKED_CORE_RTL) sim/c256_masked_core_main.cpp
+
+rtl-test: $(RTL_SIM) $(CORE_SIM) $(MACHINE_SIM) $(MASKED_SIM) \
+		$(MASKED_REGISTER_SIM) $(MASKED_CORE_SIM)
 	python3 tests/differential.py $(RTL_SIM)
 	python3 tests/core_differential.py $(CORE_SIM)
 	python3 tests/integrity_faults.py $(CORE_SIM)
 	python3 tests/wipe.py $(CORE_SIM)
 	python3 tests/machine.py $(MACHINE_SIM)
 	$(MASKED_SIM)
+	$(MASKED_REGISTER_SIM)
+	$(MASKED_CORE_SIM)
 
 $(BUILD_DIR)/c256_exec.smt2: rtl/c256_exec.sv formal/c256_exec_formal.sv
 	mkdir -p $(BUILD_DIR)
@@ -80,8 +116,14 @@ formal: $(BUILD_DIR)/c256_exec.smt2
 	yosys-smtbmc -s z3 -t 1 $(BUILD_DIR)/c256_control.smt2
 	yosys -q -p 'read_verilog -formal -sv rtl/c256_masked_and_comb.sv formal/c256_masked_and_comb_formal.sv; prep -top c256_masked_and_comb_formal; write_smt2 -wires $(BUILD_DIR)/c256_masked_and_comb.smt2'
 	yosys-smtbmc -s z3 -t 1 $(BUILD_DIR)/c256_masked_and_comb.smt2
-	yosys -q -p 'read_verilog -formal -sv $(MASKED_RTL) formal/c256_masked_and_formal.sv; prep -top c256_masked_and_formal; async2sync; clk2fflogic; opt_clean; write_smt2 -wires $(BUILD_DIR)/c256_masked_and.smt2'
+	yosys -q -p 'read_verilog -formal -sv $(MASKED_AND_RTL) formal/c256_masked_and_formal.sv; prep -top c256_masked_and_formal; async2sync; clk2fflogic; opt_clean; write_smt2 -wires $(BUILD_DIR)/c256_masked_and.smt2'
 	yosys-smtbmc -s z3 -t 8 --presat $(BUILD_DIR)/c256_masked_and.smt2
+	yosys -q -p 'read_verilog -formal -sv rtl/c256_masked_exec.sv formal/c256_masked_exec_formal.sv; prep -top c256_masked_exec_formal; write_smt2 -wires $(BUILD_DIR)/c256_masked_exec.smt2'
+	yosys-smtbmc -s z3 -t 1 $(BUILD_DIR)/c256_masked_exec.smt2
+	yosys -q -p 'read_verilog -formal -sv rtl/c256_decode.sv rtl/c256_masked_decode.sv formal/c256_masked_decode_formal.sv; prep -top c256_masked_decode_formal; write_smt2 -wires $(BUILD_DIR)/c256_masked_decode.smt2'
+	yosys-smtbmc -s z3 -t 1 $(BUILD_DIR)/c256_masked_decode.smt2
+	yosys -q -p 'read_verilog -formal -sv formal/c256_masked_register_file_contract.sv formal/c256_masked_and_contract.sv rtl/c256_decode.sv rtl/c256_control.sv rtl/c256_masked_decode.sv rtl/c256_masked_exec.sv rtl/c256_masked_core.sv formal/c256_masked_core_formal.sv; prep -top c256_masked_core_formal; async2sync; clk2fflogic; opt_clean; write_smt2 -wires $(BUILD_DIR)/c256_masked_core.smt2'
+	yosys-smtbmc -s z3 -t 12 --presat $(BUILD_DIR)/c256_masked_core.smt2
 	yosys -q -p 'read_verilog -formal -sv rtl/c256_wipe_control.sv formal/c256_wipe_control_formal.sv; prep -top c256_wipe_control_formal; async2sync; clk2fflogic; opt_clean; write_smt2 -wires $(BUILD_DIR)/c256_wipe_control.smt2'
 	yosys-smtbmc -s z3 -t 12 --presat $(BUILD_DIR)/c256_wipe_control.smt2
 	yosys-smtbmc -s z3 -i -t 4 --presat $(BUILD_DIR)/c256_wipe_control.smt2

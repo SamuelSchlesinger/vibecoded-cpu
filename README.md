@@ -4,7 +4,7 @@ C256 is a security-oriented 256-bit register-machine coprocessor for
 cryptographic workloads. It is intentionally small, deterministic, and designed
 to support explicit verification and side-channel hardening.
 
-The project is currently in its first vertical slice. The checked surface is:
+The project now has two checked execution profiles:
 
 - a canonical 32-bit instruction encoding;
 - an executable Rust architectural model and assembler;
@@ -14,13 +14,19 @@ The project is currently in its first vertical slice. The checked surface is:
 - fixed-latency program fetches and `wld`/`wst` data-memory operations;
 - a coordinated 256-cycle register, flag, and data-memory wipe invoked
   explicitly or on terminal fault;
-- a standalone first-order masked-AND building block with explicit fresh-random
-  handshake and a scoped stable-probe proof;
+- an experimental masked core with two protected share banks, a restricted
+  linear/AND instruction profile, explicit fresh-random backpressure, and
+  coordinated fault wiping;
+- a first-order Boolean-masked AND building block with a scoped stable-probe
+  proof;
 - randomized differential tests through Verilator; and
 - compositional formal RTL properties discharged by Yosys SMTBMC and Z3.
 
-This is not yet a side-channel-resistant implementation. See
-[`SECURITY.md`](SECURITY.md) for the precise boundary.
+The ordinary machine and masked core are separate RTL tops. The masked core is
+not connected to program or data memory, and its direct share-provisioning port
+is a laboratory interface rather than a secure key-sideload design. This is not
+yet a side-channel-resistant implementation. See [`SECURITY.md`](SECURITY.md)
+for the precise boundary.
 
 ## Prerequisites
 

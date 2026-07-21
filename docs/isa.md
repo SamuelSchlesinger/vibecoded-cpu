@@ -52,3 +52,16 @@ ordinary instructions, including `halt`, take exactly two clocks (fetch and
 retire); `wld` and `wst` take exactly three (fetch, issue, and response/retire).
 Latency is independent of operands and stored data. This is a digital timing
 contract, not a power-leakage claim.
+
+## Experimental masked profile
+
+`c256_masked_core` accepts the same canonical encodings for only `nop`, `wxor`,
+`wand`, `wnot`, `wrol`, `wror`, and `halt`. All other revision-zero opcodes are
+illegal at that RTL top. This is a profile restriction, not a second encoding.
+
+Masked linear instructions retire on the acceptance edge. A `wand` is accepted
+only together with one fresh 256-bit random word and retires with its registered
+gadget response on the following rising edge. If entropy is unavailable, ready
+is deasserted and architectural state holds. These schedules are independent of
+operand values but expose public opcode and entropy availability. See
+[`masking.md`](masking.md) for the representation and proof boundary.

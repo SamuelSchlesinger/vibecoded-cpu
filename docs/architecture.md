@@ -20,14 +20,15 @@ throughput. It is not a 256-bit variant of the RISC-V ISA.
 - A fixed-trip-count loop mechanism.
 - Dedicated key-sideload and entropy inputs.
 - Explicit secure-wipe and terminal-fault states.
-- A later masked domain with physically distinct share banks.
+- An experimental masked domain with two logically distinct protected share
+  banks and an explicit nonlinear-gadget boundary.
 
 There are no caches, predictors, speculative execution, interrupts, or
 data-dependent early exits in the cryptographic execution domain.
 
-## Current vertical slice
+## Ordinary execution profile
 
-The current RTL contains a combinational 256-bit execution unit, a sequential
+The ordinary RTL contains a combinational 256-bit execution unit, a sequential
 core with a protected 32-entry register file, and a machine wrapper with a host
 loader and local program/data memories. It implements logical operations,
 add/subtract with explicit carry/borrow, 256-bit rotations, an eight-bit
@@ -63,10 +64,36 @@ clock; including instruction fetch and request issue, either operation retires
 in three machine clocks. An uninitialized or corrupt load faults before
 retirement. Stores atomically replace data, check bits, and initialization state.
 
-The Rust model supplies the program-level register machine, assembler, data
-memory behavior, and trace surface. The synthesizable wrapper supplies the
+The Rust model supplies the program-level ordinary register machine, assembler,
+data-memory behavior, and trace surface. The synthesizable wrapper supplies the
 minimal loader/start boundary; key sideload, entropy, fixed-trip loops, and
 released-result buffers remain future work.
+
+## Masked execution profile
+
+The experimental `c256_masked_core` is a separate streamed-instruction RTL top.
+It reuses canonical instruction encoding and common public lifecycle control,
+but accepts only `nop`, `wxor`, `wand`, `wnot`, `wrol`, `wror`, and `halt`.
+Unsupported or noncanonical instructions fail closed.
+
+Each logical register is represented by two Boolean shares in named
+`share0_bank` and `share1_bank` hierarchy instances. Both banks reuse the
+ordinary protected-register implementation, so each 256-bit share carries its
+own 56 integrity bits. Linear operations act independently on the banks;
+`wnot` complements only share zero. `wand` is deferred to the registered
+`c256_masked_and` gadget and consumes one fresh 256-bit random word per accepted
+operation.
+
+The masked core stalls an otherwise eligible `wand` until `random_valid_i` is
+asserted. Linear instructions retire on their acceptance edge; an accepted
+`wand` retires with the registered gadget response on the next rising edge.
+These are opcode- and entropy-availability-dependent public schedules, not a
+physical leakage claim.
+
+The direct `provision_*` port writes an already-shared pair only while the core
+is idle. It supports simulation and bring-up; it is not a secure key-sideload
+path because both shares are simultaneously visible at the boundary. The masked
+top currently has no program/data memory or result-release wrapper.
 
 ## Wipe lifecycle
 
@@ -90,10 +117,18 @@ The machine wrapper sends the same start pulse to an eight-bit wipe controller
 that overwrites all 256 data-memory data/check words and clears their initialized
 bits. Register and data scrubs run concurrently, and machine `wipe_done_o` pulses
 only on the data-memory final write, exactly 256 rising edges after the accepted
-request. Program memory is public and intentionally retained. Sideloaded keys,
-masks, entropy state, and released-result buffers do not yet exist; each must
+request. Program memory is public and intentionally retained. Securely
+sideloaded keys, internal mask/entropy state, and released-result buffers do not
+yet exist; each must
 join the completion tree when introduced. This is a digital overwrite schedule,
 not a physical data-remanence claim.
+
+The masked core starts both share-bank wipe controllers together. Either share's
+selected-operand integrity error, illegal decode, or public counter overflow is
+terminal and starts the same 32-cycle dual-bank scrub. Pending nonlinear state
+and the masked gadget's registered outputs are cleared as part of the fault or
+explicit-wipe path. Named hierarchy and synchronized overwrite schedules do not
+establish physical separation or analog remanence.
 
 ## Verification architecture
 
@@ -122,17 +157,18 @@ common-mode validation failures.
 
 ## Hardening direction
 
-The first masked building block is a standalone, registered Boolean-masked AND
-that consumes one fresh 256-bit random word per accepted operation. Its exact
-functional and handshake contracts and a source-level stable single-probe model
-are checked, but it is not connected to the ISA or state banks. See
-[`masking.md`](masking.md) for the assumptions and non-claims.
+The masked RTL now connects protected logical share banks to sharewise linear
+operations and a registered Boolean-masked AND with declared entropy
+consumption. Its logical boundaries are reviewable and functionally checked,
+but physical share separation, glitch resistance, entropy generation, secure
+provisioning, masked memory, and a result-release policy remain open. See
+[`masking.md`](masking.md) for the precise proof assumptions and non-claims.
 
-The masked domain will expose logical masked registers whose shares reside in
-separate physical banks. Linear operations act independently on each bank;
-nonlinear operations must be explicit, individually verified gadgets with
-declared entropy consumption. Ordinary instructions will have no route between
-the banks.
+The next security gate is post-synthesis evidence: preserve the named share
+hierarchies, reject unintended cross-share logic outside reviewed gadgets, apply
+placement/routing constraints, and evaluate a leakage model on the resulting
+netlist. Expanding the instruction set before that gate would enlarge an
+unvalidated physical surface.
 
 Functional correctness, digital noninterference, masking-model proofs, and
 physical leakage testing are distinct gates. None substitutes for another.

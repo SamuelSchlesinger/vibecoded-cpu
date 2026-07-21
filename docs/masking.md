@@ -1,10 +1,32 @@
-# Masking model and first gadget
+# Masked execution profile
 
 ## Current scope
 
-C256 now contains a standalone first-order Boolean-masked AND primitive. It is
-a verified building block, not yet an instruction, masked register bank, masked
-memory, key path, or end-to-end masked execution mode.
+C256 contains an experimental two-share execution core. It composes a restricted
+instruction decoder, sharewise linear datapath, first-order Boolean-masked AND
+gadget, and two protected 32 x 256-bit register banks. It is a separate RTL top
+from the ordinary machine and has no program memory, data memory, secure key
+path, entropy generator, or released-result interface.
+
+The masked profile accepts the canonical encodings for `nop`, `wxor`, `wand`,
+`wnot`, `wrol`, `wror`, and `halt`. Every other ordinary C256 instruction is
+illegal in this profile. Linear operations transform the two shares separately.
+`wnot` complements share zero only, preserving Boolean recombination. `wand` is
+the only path that sends both input shares to a reviewed nonlinear gadget.
+
+The two register banks are separate named hierarchy instances with
+`keep_hierarchy` annotations. This creates useful anchors for later synthesis
+and placement constraints; it does not prove physical separation. Writes target
+the same logical address in both banks, integrity failure in either selected
+share faults the instruction, and an explicit or fault-triggered wipe scrubs
+both banks in the same fixed 32-cycle schedule.
+
+The top-level `provision_*` interface writes an already-shared pair while the
+core is idle. It exists for bring-up and verification. Because both shares cross
+this public interface together, it must not be interpreted as a secure
+key-sideload boundary.
+
+## Boolean sharing and nonlinear gadget
 
 An unmasked value `a` is represented as two shares with
 `a = a_share0 XOR a_share1`. For two masked inputs and a fresh 256-bit random
@@ -26,18 +48,24 @@ identity is discharged by Yosys SMTBMC and Z3.
 
 ## Entropy and timing contract
 
-Each accepted request consumes exactly 256 fresh random bits. Request and
-randomness use paired valid/ready signals: neither side is accepted alone. If
-fresh randomness is unavailable, no response is produced and no secret output
-state changes. An accepted request produces a registered response exactly one
-clock later, independent of shares or unmasked values, and the pipeline can
-accept one operation per clock. `wipe_i` suppresses acceptance and clears both
-output-share registers and response validity on the next rising edge.
+Each accepted AND consumes exactly 256 fresh random bits. Request and randomness
+use paired valid/ready signals: neither side is accepted alone. If fresh
+randomness is unavailable, the instruction remains pending at the input, the
+program counter and instruction count do not advance, and no output state
+changes. `random_ready_o` is asserted whenever a canonical, integrity-good,
+counter-safe `wand` is otherwise eligible to issue.
 
-The eventual instruction controller must issue masked operations according to
-public control only. Otherwise entropy-consumption timing itself could become an
-observation channel. The project does not yet contain an entropy source or
-health-tested deterministic generator.
+Linear instructions retire on their acceptance edge. An entropy-available
+`wand` is accepted without retirement, then retires on the following rising edge
+with the gadget's registered response. These schedules depend on public opcode
+and entropy availability, not operand or recombined secret values. The current
+external entropy handshake is observable and is not yet a complete job-level
+constant-time contract.
+
+`wipe_i` suppresses gadget acceptance and clears both output-share registers and
+response validity on the next rising edge. The core includes the gadget in its
+same-cycle explicit/fault wipe request. The project does not yet contain an
+entropy source, health tests, or a deterministic random-bit generator.
 
 ## Proved probing model
 
@@ -64,3 +92,23 @@ tool may restructure the XOR tree and introduce different internal nodes. A
 glitch-resistant gadget family, registered share-domain boundaries,
 post-synthesis structural checks, and physical leakage experiments are required
 before claiming side-channel resistance.
+
+## Verification boundary
+
+The concrete masked execution and decode modules have exhaustive combinational
+SMT assertions for recombination and control metadata. The concrete AND gadget
+has exhaustive 256-bit recombination assertions, an eight-step sequential
+handshake proof, 4,096 Verilator vectors, and the stable one-probe distribution
+check above. Concrete dual-bank simulation injects every single-bit corruption
+across both 312-bit protected share words: 624 cases in total. It also checks the
+coordinated 32-cycle wipe.
+
+The 12-global-step masked-core proof is compositional. Its register-file contract
+supplies arbitrary fault-free operands and does not model write/read coherence.
+Its AND contract preserves acceptance, registered response, holding, and wipe
+timing while leaving result shares symbolic; the concrete data equation is proved
+separately. The top proof therefore establishes bounded control sequencing,
+entropy gating, illegal/counter faults, and counter updates—not an end-to-end theorem
+that every architectural register always recombines to an unmasked reference
+machine. Concrete linear and AND writeback are covered by the Verilated core
+test.

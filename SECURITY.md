@@ -44,37 +44,54 @@ treated as side-channel resistant or suitable for protecting production keys.
 - Base and temporal-induction proofs of the wipe-controller transition relation,
   at both five- and eight-bit address widths, plus simulations of explicit and
   automatic wipe completion.
-- A standalone first-order Boolean-masked AND primitive with one registered
-  cycle of latency, an explicit 256-fresh-bit valid/ready contract, wipe
-  clearing, exhaustive RTL recombination assertions, 4,096 concrete vectors,
-  and exhaustive one-bit distribution checks for 13 named stable wires.
+- Two named protected share-register banks with atomic paired writes, combined
+  fail-closed integrity reporting, synchronized 32-cycle wipe, and a concrete
+  campaign covering all 624 single-bit corruptions across either selected share
+  word.
+- A restricted masked execution profile for `nop`, `wxor`, `wand`, `wnot`,
+  `wrol`, `wror`, and `halt`. Tests cover exact share writeback, recombination,
+  entropy stalls, retirement timing, terminal faults, and automatic dual-bank
+  wipe.
+- A first-order Boolean-masked AND primitive with one registered response cycle,
+  an explicit 256-fresh-bit valid/ready contract, wipe clearing, exhaustive RTL
+  recombination assertions, 4,096 concrete vectors, and exhaustive one-bit
+  distribution checks for 13 named stable wires.
+- Exhaustive masked-profile decode and linear-recombination assertions plus a
+  12-global-step compositional control proof for entropy acceptance, deferred
+  AND retirement, illegal/counter faults, and terminal-state stability.
 
 ## Not yet established
 
-- A production-complete processor, key sideload path, or entropy path.
-- Wiping of future key, mask, entropy, or released-result state. Program memory
-  is treated as public and deliberately retained across a wipe; it is not a
-  secret-remanence boundary.
+- A production-complete processor, secure key-sideload path, entropy source, or
+  entropy-health path. The masked core's direct two-share provisioning port is a
+  laboratory interface and exposes both shares at its boundary.
+- Wiping of future key slots, entropy-generator state, masked memory, or
+  released-result state. Current masked register and gadget-output state is
+  included in the digital wipe path. Program memory is treated as public and
+  deliberately retained across a wipe; it is not a secret-remanence boundary.
 - Integrity protection for the program counter, instruction counter, flags,
   terminal-state bits, instruction input, or control interconnect.
 - Detection of register corruption before the affected register is read. A
   corrupted register that is overwritten before use need not raise a fault.
 - Detection of four or more register-word corruptions, correction of any
   corruption, or resistance to faults that cancel before an integrity check.
-- End-to-end masked ISA, register, memory, key, or entropy execution. The
-  standalone AND gadget has a source-level stable single-probe argument only;
-  transition, glitch, multi-probe, netlist, and physical leakage models remain
-  unproved.
+- A complete masked ISA, masked memory, secure key flow, internal entropy flow,
+  or controlled result release. The restricted register execution profile is
+  functional, but its AND gadget has a source-level stable single-probe argument
+  only; transition, glitch, multi-probe, netlist, and physical leakage models
+  remain unproved.
 - Post-synthesis share separation or placement-and-routing constraints.
 - Power, EM, timing, or fault-injection resistance on an FPGA or ASIC.
 - Physical data remanence guarantees. The current claim is a digital RTL
   overwrite schedule, not an analog erasure measurement.
 - Secure boot, lifecycle management, debug locking, or tamper response.
 - Independent review or certification.
-- An unbounded proof of the complete sequential core. Atomic protected-register
-  storage is inductive and the control transition is exhaustive, but the
-  top-level composition check remains bounded and uses explicit contracts for
-  the already-proved datapath and fault-free register file.
+- An unbounded proof of either complete sequential core. Atomic
+  protected-register storage is inductive and the common control transition is
+  exhaustive, but both top-level composition checks remain bounded and use
+  explicit contracts. The masked-core contract leaves register operands and
+  registered AND result shares symbolic, so its 12-step proof concerns control
+  and timing rather than full architectural-state equivalence.
 - An unbounded or full-depth formal proof of either memory. The data-memory
   controller has a reduced-depth, six-step compositional trace proof under an
   explicit integrity contract; the concrete 256-word memories are covered by

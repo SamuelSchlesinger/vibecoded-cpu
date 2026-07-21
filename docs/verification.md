@@ -19,7 +19,12 @@ C256 uses several intentionally different representations of the design:
 - `rtl/c256_machine.sv` composes the loader, memories, core, and wipe completion
   tree.
 - `rtl/c256_masked_and_comb.sv` and `rtl/c256_masked_and.sv` implement the
-  standalone masked nonlinear gadget and its registered entropy handshake.
+  masked nonlinear gadget and its registered entropy handshake.
+- `rtl/c256_masked_decode.sv` and `rtl/c256_masked_exec.sv` define the restricted
+  masked instruction profile and sharewise linear datapath.
+- `rtl/c256_masked_register_file.sv` composes two named protected share banks.
+- `rtl/c256_masked_core.sv` integrates the masked profile, dual-bank state,
+  nonlinear gadget, entropy backpressure, and terminal wipe lifecycle.
 - `tests/differential.py` uses Python integers as an independent ALU oracle.
 - `tests/core_differential.py` independently models instruction sequencing and
   terminal faults.
@@ -43,7 +48,8 @@ cross-checked rather than generated from one implementation.
 
 1. Rust formatting, warning-free Clippy, and Python syntax compilation.
 2. Rust architectural-model, assembler, and tool tests.
-3. Verilator lint of the complete machine wrapper.
+3. Verilator lint of the complete machine, masked gadget, masked register file,
+   and masked core tops.
 4. 6,600 edge and deterministic-random execution-unit vectors.
 5. A 4,033-instruction randomized sequential program plus three illegal
    programs covering unknown opcode, reserved bits, and unused operands.
@@ -61,24 +67,34 @@ cross-checked rather than generated from one implementation.
     backpressure, fixed latency, throughput, output holding, and wipe clearing;
     exhaustive 256-bit RTL recombination assertions; and exhaustive
     distribution checks for 13 stable one-bit probes.
-11. Exhaustive SMT proofs of all execution-unit opcode outputs and canonical
+11. All 624 single-bit corruptions across either protected share word and a
+    synchronized 32-cycle dual-bank wipe.
+12. Concrete masked-core execution for exact-share and recombined XOR, NOT,
+    rotate, and AND results; entropy backpressure; deferred AND retirement;
+    halt; and a used-share integrity fault followed by complete automatic wipe.
+13. Exhaustive SMT proofs of all execution-unit opcode outputs and canonical
     decoding for every 32-bit instruction word.
-12. Exhaustive SMT proof of the control next-state relation, including deferred
+14. Exhaustive masked-profile proofs of canonical subset decoding, source-use
+    metadata, and recombined linear-operation semantics.
+15. Exhaustive SMT proof of the control next-state relation, including deferred
     memory issue, terminal states, integrity faults, and counter overflow.
-13. Exhaustive RTL and direct-Z3 proofs that every one-, two-, or three-bit
+16. Exhaustive RTL and direct-Z3 proofs that every one-, two-, or three-bit
     corruption in a 39-bit integrity lane has nonzero syndrome.
-14. A twelve-step base check and successful temporal-induction proof that a
+17. A twelve-step base check and successful temporal-induction proof that a
     protected register resets coherently and updates or holds its data/check
     pair atomically.
-15. Twelve-step base checks and successful temporal-induction proofs of the wipe
+18. Twelve-step base checks and successful temporal-induction proofs of the wipe
     controller at five- and eight-bit address widths.
-16. A six-global-step, two-address compositional data-memory proof covering
+19. A six-global-step, two-address compositional data-memory proof covering
     reset, registered response timing, uninitialized reads, and store/load
     coherence under a declared integrity contract.
-17. A ten-global-step compositional core proof of ordinary-instruction
+20. A ten-global-step compositional ordinary-core proof of instruction
     retirement, terminal-state stability, illegal-instruction containment, and
     overflow containment.
-18. Direct Z3 proofs of opcode uniqueness, encoding injectivity, reserved-bit
+21. A 12-global-step compositional masked-core proof of entropy gating, linear
+    retirement, deferred AND retirement, illegal/counter faults, and terminal
+    state stability.
+22. Direct Z3 proofs of opcode uniqueness, encoding injectivity, reserved-bit
     non-aliasing, and wide-add decomposition.
 
 ## Proof boundary
@@ -92,8 +108,8 @@ The wipe-controller transition relation likewise has bounded base evidence and
 a successful induction step for both the five-bit register and eight-bit memory
 address schedules. Exact 32-cycle core and 256-cycle machine completion, flag
 clearing, data-memory clearing, and terminal lifecycle behavior are tested
-through the concrete Verilated designs. The current formal top-level harness
-holds `secure_wipe_i` inactive, so it does not constitute a formal whole-core or
+through the concrete Verilated designs. The formal top-level harnesses hold
+`secure_wipe_i` inactive, so they do not constitute a formal whole-core or
 whole-machine wipe theorem.
 
 The sequential data-memory proof instantiates the real parameterized controller
@@ -114,8 +130,28 @@ bit and every unmasked input pair. It proves only stable single-wire
 source-network independence under ideal fresh independent randomness; it is not
 a glitch, transition, netlist, multi-probe, or physical leakage theorem.
 
-The complete top-level core is not proved unbounded. Its ten-step proof is
-assume-guarantee: `formal/c256_exec_contract.sv` keeps 256-bit results symbolic
+The masked register file has concrete dual-bank composition and fault/wipe
+evidence. Its two banks instantiate the same protected register file whose
+atomic element and integrity construction are proved separately. There is not
+yet a dedicated unbounded theorem for synchronized whole-bank behavior, nor a
+post-synthesis theorem that the two named hierarchy instances remain physically
+separate.
+
+The 12-step masked-core proof is also assume-guarantee.
+`formal/c256_masked_register_file_contract.sv` supplies arbitrary fault-free
+operand shares, reports no integrity faults or wipe activity, and does not model
+write/read coherence. `formal/c256_masked_and_contract.sv` preserves the proven
+acceptance, one-cycle registered response, output holding, and wipe transitions,
+but leaves result shares symbolic. Consequently the top proof establishes
+bounded controller sequencing, entropy gating, legal linear retirement,
+deferred AND retirement, illegal/counter fault containment, and terminal-state
+stability. It does not establish masked architectural-state equivalence or
+whole-core integrity/wipe behavior. Those integration paths currently have
+concrete Verilator evidence; the data equations and integrity blocks have their
+separate proofs.
+
+The complete ordinary top-level core is not proved unbounded. Its ten-step proof
+is assume-guarantee: `formal/c256_exec_contract.sv` keeps 256-bit results symbolic
 while preserving the control behavior exhaustively established for the concrete
 ALU, and `formal/c256_register_file_contract.sv` models arbitrary fault-free
 operands. The latter assumption is supported by the real encoder/checker theorem

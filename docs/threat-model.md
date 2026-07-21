@@ -23,13 +23,19 @@ Invasive probing, laser injection, aging, temperature manipulation, supply-chain
 modification, and analog coupling must be evaluated separately. They are not
 implicitly excluded merely because the RTL is verified.
 
-## Public observations
+## Intended public observations
 
 The public architectural observation surface is limited to job acceptance,
 job completion, public error class, instruction count where enabled, and
 explicitly released result buffers. Internal registers, arithmetic flags,
-memory addresses derived from secrets, entropy consumption timing, and wipe
-state are not public observations.
+memory addresses derived from secrets, entropy consumption timing, and internal
+wipe progress are not intended public observations in a production wrapper.
+
+The experimental RTL has a larger laboratory surface. In particular, the masked
+core exposes both shares on `provision_*`, an external entropy valid/ready
+handshake, verification-only register readback when enabled, and wipe status.
+Those interfaces are useful for bring-up and testing but do not satisfy the
+intended production observation boundary.
 
 ## Required invariants
 
@@ -51,10 +57,19 @@ errors enter the same terminal fault/wipe lifecycle. Verification and
 fault-injection ports exist only behind build-time test defines; a production
 lifecycle and debug-lock implementation do not yet exist.
 
-The standalone masked-AND primitive is checked only in a stable, one-wire
-probing model with ideal independent input masks and fresh randomness. It is not
-yet on an architectural execution path and does not satisfy the mature design's
-glitch, transition, entropy-source, or physical-separation requirements.
+The experimental masked core keeps logical state in two named protected banks,
+applies XOR/NOT/rotates sharewise, and routes AND through the reviewed masked
+gadget. Entropy is consumed only for an otherwise eligible public `wand`, and
+absence of entropy stalls acceptance without changing architectural state.
+Either selected share's integrity failure is terminal and starts the synchronized
+dual-bank wipe.
+
+The AND gadget is checked only in a stable, one-wire probing model with ideal
+independent input masks and fresh randomness. Named RTL banks and
+`keep_hierarchy` annotations are constraint anchors, not physical-separation
+evidence. The current profile therefore does not satisfy the mature design's
+glitch, transition, entropy-source, secure-provisioning, netlist, or physical
+requirements.
 
 ## Claims discipline
 
