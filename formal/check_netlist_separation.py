@@ -19,7 +19,8 @@ SHARE1 = "share1"
 SHARES = frozenset((SHARE0, SHARE1))
 GENERIC_TECHNOLOGY = "generic"
 ICE40_TECHNOLOGY = "ice40"
-TECHNOLOGIES = (GENERIC_TECHNOLOGY, ICE40_TECHNOLOGY)
+ECP5_TECHNOLOGY = "ecp5"
+TECHNOLOGIES = (GENERIC_TECHNOLOGY, ICE40_TECHNOLOGY, ECP5_TECHNOLOGY)
 ICE40_MAPPED_CELL_TYPES = frozenset(
     (
         "SB_CARRY",
@@ -28,6 +29,7 @@ ICE40_MAPPED_CELL_TYPES = frozenset(
         "SB_LUT4",
     )
 )
+ECP5_MAPPED_CELL_TYPES = frozenset(("CCU2C", "LUT4", "TRELLIS_FF"))
 EXPECTED_HIERARCHY_MODULES = frozenset(
     (
         "c256_masked_and",
@@ -169,6 +171,8 @@ def _is_mapped_cell_type(cell_type: Any, technology: str) -> bool:
         return cell_type.startswith("$_")
     if technology == ICE40_TECHNOLOGY:
         return cell_type in ICE40_MAPPED_CELL_TYPES
+    if technology == ECP5_TECHNOLOGY:
+        return cell_type in ECP5_MAPPED_CELL_TYPES
     raise ValueError(f"unsupported mapping technology: {technology}")
 
 
@@ -639,12 +643,12 @@ def main(argv: list[str] | None = None) -> int:
         f"{result.labeled_bits} share-tainted bits checked; "
         f"{result.mixed_cells} forbidden mixed cells"
     )
-    if args.technology == ICE40_TECHNOLOGY:
+    if args.technology in {ICE40_TECHNOLOGY, ECP5_TECHNOLOGY}:
         inventory = ", ".join(
             f"{cell_type}={count}"
             for cell_type, count in result.hierarchy_cell_types.items()
         )
-        print(f"iCE40 hierarchy inventory: {inventory}")
+        print(f"{args.technology} hierarchy inventory: {inventory}")
     return 0
 
 

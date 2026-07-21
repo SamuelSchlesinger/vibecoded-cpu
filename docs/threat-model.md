@@ -72,8 +72,8 @@ analog remanence.
 
 The AND gadget is checked only in a stable, one-wire probing model with ideal
 independent input masks and fresh randomness. Named RTL banks and
-`keep_hierarchy` annotations are verified to survive both generic-gate and
-iCE40-primitive Yosys synthesis. A conservative taint audit finds no integration
+`keep_hierarchy` annotations are verified to survive generic-gate, iCE40, and
+ECP5 Yosys synthesis. A conservative taint audit finds no integration
 cross-share primitive outside the retained gadget, and a recursive closure
 check rejects unclassified cells anywhere in the reachable hierarchy. The
 extracted combinational core transition and
@@ -84,8 +84,9 @@ component and compositional checks. Functional equivalence and structural
 constraint anchors are not physical-separation evidence. The current profile
 therefore does not satisfy
 the mature design's glitch, transition, entropy-source, secure-provisioning,
-placed/routed, or physical requirements. The iCE40 mapping selects no concrete
-part and produces no bitstream.
+placed/routed, or physical requirements. Neither FPGA mapping produces a
+placed/routed bitstream; the raw ECP5 interface additionally exceeds available
+package I/O and requires a narrow shell.
 
 ## Claims discipline
 

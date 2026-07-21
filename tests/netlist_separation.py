@@ -12,6 +12,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from formal.check_netlist_separation import (
+    ECP5_TECHNOLOGY,
     GENERIC_TECHNOLOGY,
     ICE40_TECHNOLOGY,
     TECHNOLOGIES,
@@ -80,7 +81,32 @@ def forbidden_mixer(
                 "O": [output_bit],
             },
         }
+    if technology == ECP5_TECHNOLOGY:
+        return common | {
+            "type": "LUT4",
+            "parameters": {"INIT": "1000000000000000"},
+            "port_directions": {
+                "A": "input",
+                "B": "input",
+                "C": "input",
+                "D": "input",
+                "Z": "output",
+            },
+            "connections": {
+                "A": [share0_bit],
+                "B": [share1_bit],
+                "C": ["0"],
+                "D": ["0"],
+                "Z": [output_bit],
+            },
+        }
     raise ValueError(f"unsupported mapping technology: {technology}")
+
+
+def unclassified_cell_type(technology: str) -> str:
+    if technology not in TECHNOLOGIES:
+        raise ValueError(f"unsupported mapping technology: {technology}")
+    return "$c256_unclassified"
 
 
 def main() -> int:
@@ -118,11 +144,7 @@ def main() -> int:
     unmapped_name = "test_unclassified_mapped_cell"
     cells[unmapped_name] = {
         "hide_name": 0,
-        "type": (
-            "$and"
-            if args.technology == GENERIC_TECHNOLOGY
-            else "SB_RAM40_4K"
-        ),
+        "type": unclassified_cell_type(args.technology),
         "parameters": {},
         "attributes": {"src": "tests/netlist_separation.py"},
         "port_directions": {"A": "input", "Y": "output"},
@@ -141,11 +163,7 @@ def main() -> int:
         if cell["type"] != "$scopeinfo"
     )
     original_nested_type = nested_cell["type"]
-    nested_cell["type"] = (
-        "$and"
-        if args.technology == GENERIC_TECHNOLOGY
-        else "SB_RAM40_4K"
-    )
+    nested_cell["type"] = unclassified_cell_type(args.technology)
     expect_failure(
         design, args.technology, "reachable hierarchy contains non-mapped cells"
     )

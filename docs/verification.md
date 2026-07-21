@@ -41,10 +41,16 @@ C256 uses several intentionally different representations of the design:
 - `formal/prove_isa.py` proves encoding structure directly with Z3 bit-vectors.
 - `formal/prove_masked_and_probing.py` checks the gadget's scoped one-bit stable
   single-probe distributions.
-- `formal/check_netlist_separation.py` audits generic-gate and iCE40-primitive
-  masked-core artifacts for mapped-hierarchy closure and share-domain isolation.
+- `formal/check_netlist_separation.py` audits generic-gate, iCE40-primitive,
+  and ECP5-primitive masked-core artifacts for mapped-hierarchy closure and
+  share-domain isolation.
 - `tests/netlist_separation.py` injects six structural violations into each
   mapping profile and requires the netlist audit to reject each one.
+- `formal/check_ecp5_planning.py` applies conservative ECP5-85 LUT/register
+  budgets and reports whether the raw interface can fit the maximum package
+  I/O.
+- `tests/ecp5_planning.py` checks the positive budget result and requires LUT
+  and register overflow mutations to fail.
 - `tests/masked_register_formal_mutation.py` requires the dual-bank formal gate
   to reject secret-dependent premature wipe completion.
 - `tests/synth_equivalence.py` compares selected security-critical
@@ -120,10 +126,12 @@ cross-checked rather than generated from one implementation.
     wrapper, the masked-core transition and state register, and the complete
     sequential masked core by proved-module composition, plus six semantic
     mutation tests.
-25. Generic-gate and iCE40-primitive synthesis of the masked core followed by
-    complete reachable-hierarchy classification and two-domain taint propagation
-    over every mapped integration primitive, plus six fail-closed mutations per
-    profile.
+25. Generic-gate, iCE40-primitive, and ECP5-primitive synthesis of the masked
+    core followed by complete reachable-hierarchy classification and two-domain
+    taint propagation over every mapped integration primitive, plus six
+    fail-closed mutations per profile.
+26. A conservative ECP5-85 pre-route planning gate for LUT4 and register use,
+    plus two resource-overflow mutations and a raw-interface/package-I/O report.
 
 ## Proof boundary
 
@@ -218,22 +226,24 @@ proof-only retained boundaries are not trust boundaries in `make netlist`: the
 security netlist flattens and taint-checks the transition and state logic gate by
 gate. Only the protected banks and masked AND remain retained there.
 
-The netlist audit is a fail-closed structural analysis of both generic-gate and
-iCE40-primitive JSON emitted by the locally installed Yosys. It requires exactly
-two retained `c256_register_file` cells and one retained `c256_masked_and` cell,
-then taint-checks the mapped integration logic around them. It also recursively
-expands every retained instance, requires the exact reviewed user-module graph,
-and rejects any leaf cell outside the selected generic or iCE40 profile. Gadget
-outputs are explicitly relabeled as reviewed remasked shares; this is the sole
-allowed cross-domain boundary.
+The netlist audit is a fail-closed structural analysis of generic-gate,
+iCE40-primitive, and ECP5-primitive JSON emitted by the locally installed
+Yosys. It requires exactly two retained `c256_register_file` cells and one
+retained `c256_masked_and` cell, then taint-checks the mapped integration logic
+around them. It also recursively expands every retained instance, requires the
+exact reviewed user-module graph, and rejects any leaf cell outside the selected
+mapping profile. Gadget outputs are explicitly relabeled as reviewed remasked
+shares; this is the sole allowed cross-domain boundary.
 
 The current generic artifact has 14,711 mapped integration cells and 125,063
 instance-expanded mapped cells. The iCE40 artifact has 10,522 mapped integration
-primitives and 62,556 instance-expanded primitives. The latter is genuine FPGA
-primitive mapping, but no part, fit, timing, placement, routing, or bitstream is
-selected. Both audits are sensitive to generated structure and have six
-fail-closed mutations; neither is an equivalence proof or a physical leakage
-theorem. See [`technology.md`](technology.md).
+primitives and 62,556 instance-expanded primitives. The ECP5 artifact has
+11,441 mapped integration primitives and 63,075 instance-expanded primitives.
+The FPGA profiles are genuine primitive mappings, but no part/package fit,
+timing, placement, routing, or bitstream is established. All three audits are
+sensitive to generated structure and have six fail-closed mutations; none is an
+equivalence proof or a physical leakage theorem. See
+[`technology.md`](technology.md).
 
 The complete ordinary top-level core is not proved unbounded. Its ten-step proof
 is assume-guarantee: `formal/c256_exec_contract.sv` keeps 256-bit results symbolic

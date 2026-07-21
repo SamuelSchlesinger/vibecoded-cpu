@@ -4,7 +4,7 @@ C256 is a security-oriented 256-bit register-machine coprocessor for
 cryptographic workloads. It is intentionally small, deterministic, and designed
 to support explicit verification and side-channel hardening.
 
-The project now has two checked execution profiles:
+The project currently includes:
 
 - a canonical 32-bit instruction encoding;
 - an executable Rust architectural model and assembler;
@@ -25,9 +25,12 @@ The project now has two checked execution profiles:
   state primitives, compositional equivalence for the complete protected
   register bank and complete sequential masked core, and equivalence for both
   masked-AND layers;
-- fail-closed generic-gate and iCE40-primitive netlist audits that preserve the
-  two share banks and sole reviewed nonlinear boundary, require complete mapped
+- fail-closed generic-gate, iCE40, and ECP5 netlist audits that preserve the two
+  share banks and sole reviewed nonlinear boundary, require complete mapped
   hierarchies, and reject unintended share mixing;
+- a conservative ECP5-85 logic-planning gate with explicit LUT and register
+  budgets and an equally explicit warning that the raw laboratory interface
+  requires a narrower FPGA shell;
 - randomized differential tests through Verilator; and
 - compositional formal RTL properties discharged by Yosys SMTBMC and Z3.
 
@@ -42,7 +45,7 @@ for the precise boundary.
 - Rust and Cargo
 - Python 3 with the `z3` module
 - Verilator
-- Yosys, including `yosys-smtbmc`
+- Yosys, including `yosys-smtbmc` and `synth_ecp5`
 - Z3
 - Surfer (optional, for waveforms)
 
@@ -53,7 +56,8 @@ make test
 ```
 
 Individual gates are available as `make rust-test`, `make rtl-test`,
-`make formal`, `make z3`, `make equivalence`, `make netlist`, and `make ice40`.
+`make formal`, `make z3`, `make equivalence`, `make netlist`, `make ice40`,
+and `make ecp5`.
 
 ## Try the simulator
 

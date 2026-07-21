@@ -1,7 +1,7 @@
 # Technology mapping boundary
 
-C256 has two reproducible post-synthesis structural audits. They answer
-different questions and neither is a physical side-channel result.
+C256 has three reproducible post-synthesis structural audits. They answer
+different questions and none is a physical side-channel result.
 
 ## Generic mapping
 
@@ -38,9 +38,38 @@ pinout, or utilization limit is selected, and no place-and-route or bitstream
 step is run. The named hierarchy is still present in the JSON even though each
 reachable module body is closed over iCE40 primitives.
 
+## ECP5-85 logic planning
+
+`make ecp5` runs `synth_ecp5 -noabc9 -nowidelut`. The explicit flags avoid the
+installed Yosys build's crashing ABC9 path and prevent wide-LUT mux primitives
+from obscuring the LUT4 resource count. Every reachable leaf must be one of
+`LUT4`, `TRELLIS_FF`, or `CCU2C`.
+
+The current artifact contains 11,441 mapped integration primitives and 63,075
+instance-expanded primitives: 42,454 `LUT4`, 20,568 `TRELLIS_FF`, and 53
+`CCU2C`. The audit labels 12,958 integration bits and finds no forbidden mixed
+primitive.
+
+The [ECP5 family datasheet](https://www.latticesemi.com/-/media/LatticeSemi/Documents/DataSheets/ECP5/FPGA-DS-02012-3-4-ECP5-ECP5G-Family-Data-Sheet.ashx?document_id=50461)
+lists 84k LUTs for the LFE5U-85 and describes a register paired with each LUT4
+position. The planning gate limits both LUT4 and register use to 58,800, or 70%
+of those rounded capacities. Current use passes both limits. This deliberate
+headroom is useful for selecting a candidate, but it does not model packing,
+routing congestion, clocks, timing, or share-region constraints.
+
+The raw `c256_masked_core` has 883 port bits, while the datasheet lists at most
+365 user I/O for the family. It is an internal/laboratory interface, not a legal
+device top. A narrow serial or memory-mapped FPGA shell is therefore required
+before any package can be selected.
+
+The next ECP5 tool boundary is Project Trellis plus `nextpnr-ecp5`, as
+documented by [nextpnr](https://github.com/YosysHQ/nextpnr). Neither
+`nextpnr-ecp5` nor `ecppack` is installed in the current environment, and the
+project has not selected a package, pinout, board, or clock constraint.
+
 ## Fail-closed checks
 
-Both mapping profiles require:
+All three mapping profiles require:
 
 - exactly two protected share banks and one registered masked-AND boundary;
 - the exact reviewed reachable user-module graph;
@@ -72,4 +101,4 @@ and leakage measurements under a declared model.
 For an FPGA implementation, the next tool boundary is part-specific
 place-and-route and bitstream generation. For an ASIC implementation, it is a
 real Liberty/LEF/PDK plus a place-and-route flow. The current machine has Yosys
-but neither of those physical implementation stacks installed.
+but neither physical implementation stack installed.

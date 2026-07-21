@@ -72,13 +72,18 @@ treated as side-channel resistant or suitable for protecting production keys.
   those independently proved boundaries. Six deliberate protected-state,
   bank-output, masked-data, response-valid, public-state, and core-output
   mutations are rejected by the same gate.
-- Generic-gate and iCE40-primitive Yosys synthesis audits that require exactly
-  two retained protected share-bank instances, one retained masked-AND boundary,
-  the reviewed reachable module graph, and only classified mapped leaf cells.
+- Generic-gate, iCE40-primitive, and ECP5-primitive Yosys synthesis audits that
+  require exactly two retained protected share-bank instances, one retained
+  masked-AND boundary, the reviewed reachable module graph, and only classified
+  mapped leaf cells.
   Taint propagation checks every mapped integration primitive and rejects
   cross-share mixing outside the gadget, wrong-bank writes, secret-tainted
   public/control paths, or loss of hierarchy. Six deliberate mutations per
   mapping profile confirm those failures are detected.
+- An ECP5-85 logic-planning gate that checks 42,454 LUT4s and 20,568
+  `TRELLIS_FF` cells against conservative 58,800-cell limits. It separately
+  reports that the raw 883-bit masked-core interface exceeds the largest
+  package's 365 I/O and therefore requires a narrow FPGA shell.
 
 ## Not yet established
 
@@ -101,9 +106,11 @@ treated as side-channel resistant or suitable for protecting production keys.
   only; transition, glitch, multi-probe, technology-mapped, and physical leakage
   models remain unproved.
 - ASIC standard-cell mapping or any placed/routed FPGA or ASIC implementation.
-  The iCE40 artifact closes every reachable module over reviewed FPGA
-  primitives, but selects no part and supplies no floorplan, placement/routing,
-  clock-tree, timing, bitstream, or post-route share-separation evidence.
+  The iCE40 and ECP5 artifacts close every reachable module over reviewed FPGA
+  primitives, but select no package, pinout, or board and supply no floorplan,
+  placement/routing, clock-tree, timing, bitstream, or post-route
+  share-separation evidence. The ECP5 budget is a logic-planning gate, not a
+  device-fit claim.
 - Power, EM, timing, or fault-injection resistance on an FPGA or ASIC.
 - Physical data remanence guarantees. The current claim is a digital RTL
   overwrite schedule, not an analog erasure measurement.

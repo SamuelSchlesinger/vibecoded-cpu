@@ -117,13 +117,14 @@ replace a secure-looking source expression with a functionally identical but
 physically leaky gate network. The check covers each retained 32-entry bank and
 the complete sequential masked core by proved-module composition.
 
-## Generic-gate and iCE40 netlist audits
+## Generic-gate, iCE40, and ECP5 netlist audits
 
 `make netlist` runs Yosys `synth -flatten`, and `make ice40` runs
-`synth_ice40`, while preserving the two protected share-bank instances and the
-complete registered masked-AND instance with `keep_hierarchy`. The first maps
-the integration to generic one-bit cells; the second maps it to reviewed iCE40
-LUT, carry, and flip-flop primitives. Both require the complete reachable
+`synth_ice40`; `make ecp5` uses the constrained ECP5 logic-planning flow.
+All preserve the two protected share-bank instances and the complete registered
+masked-AND instance with `keep_hierarchy`. They map the integration to generic
+one-bit cells, reviewed iCE40 LUT/carry/flip-flop primitives, or reviewed ECP5
+LUT4/carry/flip-flop primitives. Every profile requires the complete reachable
 module hierarchy to terminate in classified cells.
 
 `formal/check_netlist_separation.py` then performs a conservative two-domain
@@ -142,10 +143,12 @@ taint propagation:
 The current generic artifact checks 14,711 mapped integration cells, 125,063
 instance-expanded cells, and 16,278 share-tainted bits. The iCE40 artifact
 checks 10,522 mapped integration primitives, 62,556 instance-expanded
-primitives, and 12,288 share-tainted bits. Both find zero forbidden mixed cells.
-Their companion mutation tests reject a mixed cell, unclassified cells at the
-top and within the retained gadget, a cross-bank write, a removed hierarchy
-attribute, and a share wired to a public output.
+primitives, and 12,288 share-tainted bits. The ECP5 artifact checks 11,441
+mapped integration primitives, 63,075 instance-expanded primitives, and 12,958
+share-tainted bits. All find zero forbidden mixed cells. Their companion
+mutation tests reject a mixed cell, unclassified cells at the top and within the
+retained gadget, a cross-bank write, a removed hierarchy attribute, and a share
+wired to a public output.
 
 These are structural results for the Yosys netlists, not evidence of physical
 separation. The retained banks and gadget are intentional trust boundaries:
@@ -161,9 +164,11 @@ equivalence flow. Neither check establishes glitch resistance, physical
 technology-cell behavior, floorplanning, routing distance, coupling, power, or
 EM leakage.
 
-The iCE40 result is not a device-fit or bitstream claim: no part, package,
-clock, pinout, placement, or routing is selected. See
-[`technology.md`](technology.md) for the exact mapping boundary.
+Neither FPGA result is a device-fit or bitstream claim: no complete
+part/package, clock, pinout, placement, or routing configuration is selected.
+The ECP5 result additionally reports that the 883-bit laboratory interface
+requires a narrower shell. See [`technology.md`](technology.md) for the exact
+mapping boundary.
 
 ## Verification boundary
 

@@ -181,8 +181,9 @@ but physical share separation, glitch resistance, entropy generation, secure
 provisioning, masked memory, and a result-release policy remain open. See
 [`masking.md`](masking.md) for the precise proof assumptions and non-claims.
 
-Generic-gate and iCE40-primitive Yosys synthesis gates preserve the two named
-share banks and registered masked-AND boundary. A fail-closed taint analysis
+Generic-gate, iCE40-primitive, and ECP5-primitive Yosys synthesis gates preserve
+the two named share banks and registered masked-AND boundary. A fail-closed
+taint analysis
 checks the flattened integration around those retained cells, requires the
 complete reachable hierarchy to terminate in reviewed mapped cells, requires
 same-domain writeback, rejects share-tainted public/control paths, and allows
@@ -200,12 +201,13 @@ Negative tests alter protected state, a bank output, masked result data,
 sequential response validity, public core state, and a complete-core output and
 require every mutation to fail.
 
-The next security gate is physical: select a concrete FPGA part or ASIC cell
+The next security gate is physical: wrap the wide laboratory interface with a
+narrow host-facing shell, select a concrete FPGA part/package or ASIC cell
 library and PDK, assign non-overlapping floorplan regions, constrain placement
 and routing, analyze clock/reset coupling, and evaluate an explicit leakage
-model on the post-route netlist. The current iCE40 primitive artifact has no
-part or place-and-route step. Expanding the masked instruction set before that
-gate would enlarge an unvalidated physical surface. See
+model on the post-route netlist. The current FPGA primitive artifacts have no
+place-and-route step. Expanding the masked instruction set before that gate
+would enlarge an unvalidated physical surface. See
 [`technology.md`](technology.md).
 
 Functional correctness, digital noninterference, masking-model proofs, and
