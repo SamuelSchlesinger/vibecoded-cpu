@@ -19,6 +19,8 @@ The project now has two checked execution profiles:
   coordinated fault wiping;
 - a first-order Boolean-masked AND building block with a scoped stable-probe
   proof;
+- exhaustive RTL-to-generic-synthesis equivalence for the masked AND network
+  and the masked core's complete combinational one-cycle transition;
 - a fail-closed generic-gate netlist audit that preserves the two share banks
   and sole reviewed nonlinear boundary, then rejects unintended share mixing;
 - randomized differential tests through Verilator; and
@@ -46,7 +48,7 @@ make test
 ```
 
 Individual gates are available as `make rust-test`, `make rtl-test`,
-`make formal`, `make z3`, and `make netlist`.
+`make formal`, `make z3`, `make equivalence`, and `make netlist`.
 
 ## Try the simulator
 

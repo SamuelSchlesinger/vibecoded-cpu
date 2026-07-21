@@ -38,93 +38,42 @@ module c256_masked_core (
     , output logic         formal_and_issue_eligible_o
 `endif
 );
-    logic [5:0] opcode;
-    logic [4:0] rd;
-    logic [4:0] rs1;
-    logic [4:0] rs2;
-    logic [7:0] immediate;
-    logic decode_legal;
-    logic uses_lhs;
-    logic uses_rhs;
+    logic [4:0] lhs_addr;
+    logic [4:0] rhs_addr;
     logic [255:0] lhs_share0;
     logic [255:0] lhs_share1;
     logic [255:0] rhs_share0;
     logic [255:0] rhs_share1;
     logic lhs_integrity_error;
     logic rhs_integrity_error;
-    logic effective_integrity_error;
-    logic [255:0] exec_share0;
-    logic [255:0] exec_share1;
-    logic exec_legal;
-    logic exec_write;
-    logic exec_halt;
-    logic exec_requires_entropy;
-    logic control_active;
-    logic control_ready;
-    logic control_instruction_valid;
-    logic control_decode_legal;
-    logic control_exec_legal;
-    logic control_exec_write;
-    logic control_exec_halt;
-    logic control_defer;
-    logic control_lhs_error;
-    logic control_rhs_error;
-    logic retire_d;
-    logic halted_d;
-    logic fault_d;
-    logic [31:0] pc_d;
-    logic [31:0] instruction_count_d;
-    logic control_register_write;
-    logic defer_accept;
-    logic and_issue_eligible;
-    logic counter_safe;
+    logic register_write;
+    logic [4:0] register_write_addr;
+    logic [255:0] register_write_share0;
+    logic [255:0] register_write_share1;
     logic and_request_valid;
     logic and_request_ready;
     logic and_response_valid;
     logic [255:0] and_result_share0;
     logic [255:0] and_result_share1;
-    logic pending_q;
-    logic [4:0] pending_rd_q;
-    logic provision_accept;
-    logic register_write;
-    logic [4:0] register_write_addr;
-    logic [255:0] register_write_share0;
-    logic [255:0] register_write_share1;
     logic wipe_start;
+    logic pending_q;
+    logic pending_d;
+    logic [4:0] pending_rd_q;
+    logic [4:0] pending_rd_d;
     logic wipe_request_seen_q;
-
-    c256_masked_decode decode (
-        .instruction_i(instruction_i),
-        .opcode_o(opcode),
-        .rd_o(rd),
-        .rs1_o(rs1),
-        .rs2_o(rs2),
-        .imm_o(immediate),
-        .legal_o(decode_legal),
-        .uses_lhs_o(uses_lhs),
-        .uses_rhs_o(uses_rhs)
-    );
-
-    c256_masked_exec execute (
-        .opcode_i(opcode),
-        .lhs_share0_i(lhs_share0),
-        .lhs_share1_i(lhs_share1),
-        .rhs_share0_i(rhs_share0),
-        .rhs_share1_i(rhs_share1),
-        .imm_i(immediate),
-        .result_share0_o(exec_share0),
-        .result_share1_o(exec_share1),
-        .legal_o(exec_legal),
-        .write_o(exec_write),
-        .halt_o(exec_halt),
-        .requires_entropy_o(exec_requires_entropy)
-    );
+    logic wipe_request_seen_d;
+    logic retire_d;
+    logic halted_d;
+    logic fault_d;
+    logic [31:0] pc_d;
+    logic [31:0] instruction_count_d;
+    logic and_issue_eligible;
 
     c256_masked_register_file register_file (
         .clk_i(clk_i),
         .rst_ni(rst_ni),
-        .lhs_addr_i(rs1),
-        .rhs_addr_i(rs2),
+        .lhs_addr_i(lhs_addr),
+        .rhs_addr_i(rhs_addr),
         .lhs_share0_o(lhs_share0),
         .lhs_share1_o(lhs_share1),
         .rhs_share0_o(rhs_share0),
@@ -153,49 +102,6 @@ module c256_masked_core (
 `endif
     );
 
-    assign effective_integrity_error =
-        (uses_lhs && lhs_integrity_error) ||
-        (uses_rhs && rhs_integrity_error);
-    assign counter_safe = pc_o <= 32'hffff_fffb &&
-                          instruction_count_o != 32'hffff_ffff;
-
-`ifdef C256_FAULT_INJECTION
-    assign control_active = rst_ni && !secure_wipe_i && !wipe_busy_o &&
-                            !verify_corrupt_valid_i;
-`else
-    assign control_active = rst_ni && !secure_wipe_i && !wipe_busy_o;
-`endif
-
-    // A WAND can consume entropy only after every public/control and integrity
-    // precondition has passed. Illegal or faulting instructions remain
-    // immediately acceptable so they can enter the terminal fault path.
-    assign and_issue_eligible = !pending_q && instruction_valid_i &&
-                                decode_legal && exec_legal &&
-                                exec_requires_entropy &&
-                                !effective_integrity_error && counter_safe;
-    // Do not feed and_request_ready back into shared control: the gadget's
-    // same-cycle fault wipe depends on fault_d, which itself depends on
-    // instruction acceptance. For an eligible WAND, the gadget contract makes
-    // request readiness equivalent to random_valid_i; all other cases enter
-    // the ordinary accept/fault path without consuming entropy.
-    assign control_instruction_valid = pending_q ? and_response_valid :
-                                       instruction_valid_i &&
-                                       (!and_issue_eligible || random_valid_i);
-    assign control_decode_legal = pending_q ? 1'b1 : decode_legal;
-    assign control_exec_legal = pending_q ? 1'b1 : exec_legal;
-    assign control_exec_write = pending_q ? 1'b1 : exec_write;
-    assign control_exec_halt = pending_q ? 1'b0 : exec_halt;
-    assign control_defer = !pending_q && exec_requires_entropy;
-    assign control_lhs_error = pending_q ? 1'b0 :
-                               (uses_lhs && lhs_integrity_error);
-    assign control_rhs_error = pending_q ? 1'b0 :
-                               (uses_rhs && rhs_integrity_error);
-
-    assign instruction_ready_o = !pending_q && control_ready &&
-                                 (!and_issue_eligible || random_valid_i);
-    assign and_request_valid = !pending_q && control_ready &&
-                               and_issue_eligible;
-
     // Preserve the complete registered gadget as the only reviewed
     // cross-share boundary in post-synthesis structural checks.
     (* keep_hierarchy = "yes" *) c256_masked_and masked_and (
@@ -216,48 +122,56 @@ module c256_masked_core (
         .result_share1_o(and_result_share1)
     );
 
-    c256_control control (
-        .active_i(control_active),
-        .external_fault_i(1'b0),
-        .instruction_valid_i(control_instruction_valid),
-        .decode_legal_i(control_decode_legal),
-        .exec_legal_i(control_exec_legal),
-        .exec_write_i(control_exec_write),
-        .exec_halt_i(control_exec_halt),
-        .defer_i(control_defer),
-        .lhs_integrity_error_i(control_lhs_error),
-        .rhs_integrity_error_i(control_rhs_error),
+    c256_masked_core_step step (
+        .rst_ni(rst_ni),
+        .secure_wipe_i(secure_wipe_i),
+        .instruction_valid_i(instruction_valid_i),
+        .instruction_i(instruction_i),
+        .instruction_ready_o(instruction_ready_o),
+        .provision_valid_i(provision_valid_i),
+        .provision_ready_o(provision_ready_o),
+        .provision_addr_i(provision_addr_i),
+        .provision_share0_i(provision_share0_i),
+        .provision_share1_i(provision_share1_i),
+        .random_valid_i(random_valid_i),
+        .lhs_share0_i(lhs_share0),
+        .lhs_share1_i(lhs_share1),
+        .rhs_share0_i(rhs_share0),
+        .rhs_share1_i(rhs_share1),
+        .lhs_integrity_error_i(lhs_integrity_error),
+        .rhs_integrity_error_i(rhs_integrity_error),
+        .wipe_busy_i(wipe_busy_o),
+        .and_response_valid_i(and_response_valid),
+        .and_result_share0_i(and_result_share0),
+        .and_result_share1_i(and_result_share1),
+        .pending_q_i(pending_q),
+        .pending_rd_q_i(pending_rd_q),
+        .wipe_request_seen_q_i(wipe_request_seen_q),
         .halted_q_i(halted_o),
         .fault_q_i(fault_o),
         .pc_q_i(pc_o),
         .instruction_count_q_i(instruction_count_o),
-        .instruction_ready_o(control_ready),
+        .lhs_addr_o(lhs_addr),
+        .rhs_addr_o(rhs_addr),
+        .register_write_o(register_write),
+        .register_write_addr_o(register_write_addr),
+        .register_write_share0_o(register_write_share0),
+        .register_write_share1_o(register_write_share1),
+        .and_request_valid_o(and_request_valid),
+        .wipe_start_o(wipe_start),
+        .pending_d_o(pending_d),
+        .pending_rd_d_o(pending_rd_d),
+        .wipe_request_seen_d_o(wipe_request_seen_d),
         .retire_d_o(retire_d),
         .halted_d_o(halted_d),
         .fault_d_o(fault_d),
         .pc_d_o(pc_d),
         .instruction_count_d_o(instruction_count_d),
-        .register_write_o(control_register_write),
-        .defer_accept_o(defer_accept)
+        .and_issue_eligible_o(and_issue_eligible)
+`ifdef C256_FAULT_INJECTION
+        , .verify_corrupt_valid_i(verify_corrupt_valid_i)
+`endif
     );
-
-    // This direct two-share write port is a bring-up/provisioning interface.
-    // It is intentionally not described as a secure key-sideload boundary.
-    assign provision_ready_o = control_active && !halted_o && !fault_o &&
-                               !pending_q && !instruction_valid_i;
-    assign provision_accept = provision_valid_i && provision_ready_o;
-    assign register_write = provision_accept || control_register_write;
-    assign register_write_addr = provision_accept ? provision_addr_i :
-                                 (pending_q ? pending_rd_q : rd);
-    assign register_write_share0 = provision_accept ? provision_share0_i :
-                                   (pending_q ? and_result_share0 :
-                                    exec_share0);
-    assign register_write_share1 = provision_accept ? provision_share1_i :
-                                   (pending_q ? and_result_share1 :
-                                    exec_share1);
-
-    assign wipe_start = (secure_wipe_i && !wipe_request_seen_q) ||
-                        (fault_d && !fault_o);
 
 `ifdef FORMAL
     assign formal_pending_o = pending_q;
@@ -275,31 +189,16 @@ module c256_masked_core (
             pc_o <= '0;
             instruction_count_o <= '0;
         end else begin
-            wipe_request_seen_q <= secure_wipe_i;
-            if (wipe_start || wipe_busy_o || fault_d) begin
-                pending_q <= 1'b0;
-            end else if (defer_accept) begin
-                pending_q <= 1'b1;
-                pending_rd_q <= rd;
-            end else if (pending_q && and_response_valid) begin
-                pending_q <= 1'b0;
-            end
-
-            if (secure_wipe_i && !wipe_request_seen_q) begin
-                retire_o <= 1'b0;
-                halted_o <= halted_o || !fault_o;
-                fault_o <= fault_o;
-                pc_o <= '0;
-                instruction_count_o <= '0;
-            end else begin
-                retire_o <= retire_d;
-                halted_o <= halted_d;
-                fault_o <= fault_d;
-                pc_o <= pc_d;
-                instruction_count_o <= instruction_count_d;
-            end
+            wipe_request_seen_q <= wipe_request_seen_d;
+            pending_q <= pending_d;
+            pending_rd_q <= pending_rd_d;
+            retire_o <= retire_d;
+            halted_o <= halted_d;
+            fault_o <= fault_d;
+            pc_o <= pc_d;
+            instruction_count_o <= instruction_count_d;
         end
     end
 
-    wire _unused = &{1'b0, and_request_ready};
+    wire _unused = &{1'b0, and_request_ready, and_issue_eligible};
 endmodule

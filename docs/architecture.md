@@ -90,6 +90,14 @@ asserted. Linear instructions retire on their acceptance edge; an accepted
 These are opcode- and entropy-availability-dependent public schedules, not a
 physical leakage claim.
 
+`c256_masked_core_step` owns the complete combinational one-cycle transition:
+decode, entropy admission, provisioning arbitration, fault/wipe decisions,
+writeback selection, and every architectural next-state value, taking protected
+boundary responses as inputs. The `c256_masked_core` top composes that step with
+explicit state flops and the retained share-bank and masked-AND boundaries. This
+split makes the transition independently reviewable and exhaustively comparable
+before and after generic synthesis.
+
 The direct `provision_*` port writes an already-shared pair only while the core
 is idle. It supports simulation and bring-up; it is not a secure key-sideload
 path because both shares are simultaneously visible at the boundary. The masked
@@ -138,7 +146,9 @@ The project deliberately uses independent representations:
 2. SystemVerilog defines the synthesizable implementation.
 3. Python/Z3 checks encoding structure and mathematical properties.
 4. Yosys SMTBMC translates the RTL itself and asks Z3 to prove assertions.
-5. A differential test sends randomized vectors through Verilator and compares
+5. Yosys direct equivalence compares the extracted masked transition and
+   combinational masked-AND network before and after full generic synthesis.
+6. A differential test sends randomized vectors through Verilator and compares
    the results with an independent Python model.
 
 The temporal proof is compositional. The concrete ALU and integrity code are
@@ -170,6 +180,12 @@ top around those retained cells, requires same-domain writeback, rejects
 share-tainted public/control paths, and allows both input domains to meet only at
 the reviewed gadget. Mutation tests demonstrate that loss of hierarchy,
 wrong-bank wiring, an extra mixed gate, and a public leak all fail the gate.
+
+A separate equivalence gate proves the standalone combinational masked-AND
+network and extracted one-cycle masked-core transition unchanged by full generic
+synthesis. Its negative test forces a synthesized result bit low and requires
+the proof to fail. This does not yet cover the retained sequential register
+banks, registered gadget state, or top-level state flops end to end.
 
 The next security gate is technology-specific: map to a concrete cell library,
 assign non-overlapping floorplan regions, constrain placement and routing,

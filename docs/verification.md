@@ -23,8 +23,10 @@ C256 uses several intentionally different representations of the design:
 - `rtl/c256_masked_decode.sv` and `rtl/c256_masked_exec.sv` define the restricted
   masked instruction profile and sharewise linear datapath.
 - `rtl/c256_masked_register_file.sv` composes two named protected share banks.
-- `rtl/c256_masked_core.sv` integrates the masked profile, dual-bank state,
-  nonlinear gadget, entropy backpressure, and terminal wipe lifecycle.
+- `rtl/c256_masked_core_step.sv` defines the complete combinational masked-core
+  transition, including entropy gating, writeback, and next-state selection.
+- `rtl/c256_masked_core.sv` composes that transition with explicit state flops,
+  dual-bank state, and the registered nonlinear gadget.
 - `tests/differential.py` uses Python integers as an independent ALU oracle.
 - `tests/core_differential.py` independently models instruction sequencing and
   terminal faults.
@@ -41,6 +43,8 @@ C256 uses several intentionally different representations of the design:
   masked-core integration for hierarchy preservation and share-domain isolation.
 - `tests/netlist_separation.py` injects four structural violations and requires
   the netlist audit to reject each one.
+- `tests/synth_equivalence.py` compares masked combinational RTL with its fully
+  synthesized generic-gate form and requires a deliberate mutation to fail.
 
 Sharing an encoding assignment does not make two executable models independent.
 The Rust, Python, and SystemVerilog semantics are therefore handwritten and
@@ -100,7 +104,10 @@ cross-checked rather than generated from one implementation.
     state stability.
 22. Direct Z3 proofs of opcode uniqueness, encoding injectivity, reserved-bit
     non-aliasing, and wide-add decomposition.
-23. Generic-gate synthesis of the masked core followed by two-domain taint
+23. Exhaustive combinational RTL-to-synthesis equivalence for the masked-AND
+    network and complete one-cycle masked-core transition, plus a negative test
+    that forces one synthesized result bit low and requires proof failure.
+24. Generic-gate synthesis of the masked core followed by two-domain taint
     propagation over every mapped top-level primitive, plus negative tests for
     forbidden mixing, wrong-bank writeback, lost hierarchy, and public leakage.
 
@@ -157,14 +164,23 @@ whole-core integrity/wipe behavior. Those integration paths currently have
 concrete Verilator evidence; the data equations and integrity blocks have their
 separate proofs.
 
+`make equivalence` preprocesses and flattens each selected combinational module,
+runs the complete generic Yosys `synth` flow, then uses structural reduction and
+direct SAT to prove every output equivalent for every input. It covers the
+masked-AND source network and all logic inside `c256_masked_core_step`, with
+current state represented as unconstrained inputs. Its mutation test forces one
+synthesized masked-AND output bit low and is accepted only when `equiv_status`
+reports an unproven cell. This is not end-to-end sequential equivalence of the
+retained register banks, registered gadget, or top-level state flops.
+
 The netlist audit is a fail-closed structural analysis of the generic-gate JSON
 emitted by the locally installed Yosys. It requires exactly two retained
 `c256_register_file` cells and one retained `c256_masked_and` cell, then
 flattens and taint-checks the integration logic around them. Gadget outputs are
 explicitly relabeled as reviewed remasked shares; this is the sole allowed
 cross-domain boundary. The audit is sensitive to the generated structure and
-has mutation evidence, but it is not a formal equivalence proof, a technology
-mapping, a placement/routing check, or a physical leakage theorem.
+has mutation evidence, but the audit itself is not an equivalence proof, a
+technology mapping, a placement/routing check, or a physical leakage theorem.
 
 The complete ordinary top-level core is not proved unbounded. Its ten-step proof
 is assume-guarantee: `formal/c256_exec_contract.sv` keeps 256-bit results symbolic
