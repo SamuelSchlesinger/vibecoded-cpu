@@ -5,7 +5,6 @@ module c256_core_formal;
     logic past_valid = 1'b0;
     (* anyseq *) logic instruction_valid;
     (* anyseq *) logic [31:0] instruction;
-    (* anyconst *) logic [4:0] observed_register;
 
     logic ready;
     logic retire;
@@ -13,11 +12,6 @@ module c256_core_formal;
     logic fault;
     logic [31:0] pc;
     logic [31:0] instruction_count;
-    logic [255:0] register_data;
-    logic [55:0] register_check;
-    logic carry;
-    logic borrow;
-    logic zero;
     logic [5:0] decoded_opcode;
     logic [4:0] decoded_rd;
     logic [4:0] decoded_rs1;
@@ -29,11 +23,7 @@ module c256_core_formal;
         .clk_i(clk), .rst_ni(rst_n),
         .instruction_valid_i(instruction_valid), .instruction_i(instruction),
         .instruction_ready_o(ready), .retire_o(retire), .halted_o(halted),
-        .fault_o(fault), .pc_o(pc), .instruction_count_o(instruction_count),
-        .verify_register_addr_i(observed_register),
-        .verify_register_data_o(register_data), .verify_register_check_o(register_check),
-        .verify_carry_o(carry),
-        .verify_borrow_o(borrow), .verify_zero_o(zero)
+        .fault_o(fault), .pc_o(pc), .instruction_count_o(instruction_count)
     );
 
     c256_decode specification_decode (
@@ -59,24 +49,15 @@ module c256_core_formal;
                 assert($stable(fault));
                 assert($stable(pc));
                 assert($stable(instruction_count));
-                assert($stable(register_data));
-                assert($stable(register_check));
-                assert($stable(carry));
-                assert($stable(borrow));
-                assert($stable(zero));
                 assert(!retire);
             end else if ($past(instruction_valid && ready)) begin
-                if (!$past(decoded_legal)) begin
+                if (!$past(decoded_legal) || $past(pc) > 32'hffff_fffb ||
+                    $past(instruction_count) == 32'hffff_ffff) begin
                     assert(fault);
                     assert(!halted);
                     assert(!retire);
                     assert($stable(pc));
                     assert($stable(instruction_count));
-                    assert($stable(register_data));
-                    assert($stable(register_check));
-                    assert($stable(carry));
-                    assert($stable(borrow));
-                    assert($stable(zero));
                 end else begin
                     assert(!fault);
                     assert(retire);
@@ -88,11 +69,6 @@ module c256_core_formal;
                 assert(!retire);
                 assert($stable(pc));
                 assert($stable(instruction_count));
-                assert($stable(register_data));
-                assert($stable(register_check));
-                assert($stable(carry));
-                assert($stable(borrow));
-                assert($stable(zero));
             end
         end
     end

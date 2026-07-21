@@ -9,8 +9,9 @@ The project is currently in its first vertical slice. The checked surface is:
 - a canonical 32-bit instruction encoding;
 - an executable Rust architectural model and assembler;
 - independent SystemVerilog execution, decode, and sequential-core RTL;
+- a protected 32 x 256-bit register file with fail-closed integrity checking;
 - randomized differential tests through Verilator; and
-- formal RTL properties discharged by Yosys SMTBMC and Z3.
+- compositional formal RTL properties discharged by Yosys SMTBMC and Z3.
 
 This is not yet a side-channel-resistant implementation. See
 [`SECURITY.md`](SECURITY.md) for the precise boundary.

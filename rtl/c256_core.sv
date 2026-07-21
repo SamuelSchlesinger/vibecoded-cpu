@@ -23,8 +23,6 @@ module c256_core (
     , input logic [8:0]   verify_corrupt_bit_i
 `endif
 );
-    logic [255:0] registers_q [0:31];
-    logic [55:0]  register_checks_q [0:31];
     logic         carry_q;
     logic         borrow_q;
     /* verilator lint_off UNUSEDSIGNAL */
@@ -44,10 +42,17 @@ module c256_core (
     logic exec_legal;
     logic exec_write;
     logic exec_halt;
-    logic [55:0] exec_result_check;
+    logic [255:0] lhs_data;
+    logic [255:0] rhs_data;
     logic lhs_integrity_error;
     logic rhs_integrity_error;
-    integer register_index;
+    logic control_active;
+    logic retire_d;
+    logic halted_d;
+    logic fault_d;
+    logic [31:0] pc_d;
+    logic [31:0] instruction_count_d;
+    logic register_write;
 
     c256_decode decode (
         .instruction_i(instruction_i),
@@ -61,8 +66,8 @@ module c256_core (
 
     c256_exec execute (
         .opcode_i(opcode),
-        .lhs_i(registers_q[rs1]),
-        .rhs_i(registers_q[rs2]),
+        .lhs_i(lhs_data),
+        .rhs_i(rhs_data),
         .imm_i(immediate),
         .carry_i(carry_q),
         .borrow_i(borrow_q),
@@ -75,28 +80,59 @@ module c256_core (
         .halt_o(exec_halt)
     );
 
-    c256_wide_integrity_check lhs_integrity (
-        .data_i(registers_q[rs1]),
-        .check_i(register_checks_q[rs1]),
-        .error_o(lhs_integrity_error)
+    c256_register_file register_file (
+        .clk_i(clk_i),
+        .rst_ni(rst_ni),
+        .lhs_addr_i(rs1),
+        .rhs_addr_i(rs2),
+        .lhs_data_o(lhs_data),
+        .rhs_data_o(rhs_data),
+        .lhs_integrity_error_o(lhs_integrity_error),
+        .rhs_integrity_error_o(rhs_integrity_error),
+        .write_i(register_write),
+        .write_addr_i(rd),
+        .write_data_i(exec_result)
+`ifdef C256_VERIFICATION
+        , .verify_register_addr_i(verify_register_addr_i)
+        , .verify_register_data_o(verify_register_data_o)
+        , .verify_register_check_o(verify_register_check_o)
+`endif
+`ifdef C256_FAULT_INJECTION
+        , .verify_corrupt_valid_i(verify_corrupt_valid_i)
+        , .verify_corrupt_register_i(verify_corrupt_register_i)
+        , .verify_corrupt_bit_i(verify_corrupt_bit_i)
+`endif
     );
 
-    c256_wide_integrity_check rhs_integrity (
-        .data_i(registers_q[rs2]),
-        .check_i(register_checks_q[rs2]),
-        .error_o(rhs_integrity_error)
-    );
+`ifdef C256_FAULT_INJECTION
+    assign control_active = rst_ni && !verify_corrupt_valid_i;
+`else
+    assign control_active = rst_ni;
+`endif
 
-    c256_wide_integrity_encode result_integrity (
-        .data_i(exec_result),
-        .check_o(exec_result_check)
+    c256_control control (
+        .active_i(control_active),
+        .instruction_valid_i(instruction_valid_i),
+        .decode_legal_i(decode_legal),
+        .exec_legal_i(exec_legal),
+        .exec_write_i(exec_write),
+        .exec_halt_i(exec_halt),
+        .lhs_integrity_error_i(lhs_integrity_error),
+        .rhs_integrity_error_i(rhs_integrity_error),
+        .halted_q_i(halted_o),
+        .fault_q_i(fault_o),
+        .pc_q_i(pc_o),
+        .instruction_count_q_i(instruction_count_o),
+        .instruction_ready_o(instruction_ready_o),
+        .retire_d_o(retire_d),
+        .halted_d_o(halted_d),
+        .fault_d_o(fault_d),
+        .pc_d_o(pc_d),
+        .instruction_count_d_o(instruction_count_d),
+        .register_write_o(register_write)
     );
-
-    assign instruction_ready_o = rst_ni && !halted_o && !fault_o;
 
 `ifdef C256_VERIFICATION
-    assign verify_register_data_o = registers_q[verify_register_addr_i];
-    assign verify_register_check_o = register_checks_q[verify_register_addr_i];
     assign verify_carry_o = carry_q;
     assign verify_borrow_o = borrow_q;
     assign verify_zero_o = zero_q;
@@ -104,10 +140,6 @@ module c256_core (
 
     always_ff @(posedge clk_i or negedge rst_ni) begin
         if (!rst_ni) begin
-            for (register_index = 0; register_index < 32; register_index = register_index + 1) begin
-                registers_q[register_index] <= '0;
-                register_checks_q[register_index] <= '0;
-            end
             carry_q <= 1'b0;
             borrow_q <= 1'b0;
             zero_q <= 1'b0;
@@ -117,42 +149,16 @@ module c256_core (
             pc_o <= '0;
             instruction_count_o <= '0;
         end else begin
-            retire_o <= 1'b0;
-`ifdef C256_FAULT_INJECTION
-            if (verify_corrupt_valid_i) begin
-                if (verify_corrupt_bit_i < 9'd256) begin
-                    registers_q[verify_corrupt_register_i][verify_corrupt_bit_i[7:0]] <=
-                        ~registers_q[verify_corrupt_register_i][verify_corrupt_bit_i[7:0]];
-                end else if (verify_corrupt_bit_i < 9'd312) begin
-                    register_checks_q[verify_corrupt_register_i][verify_corrupt_bit_i[5:0]] <=
-                        ~register_checks_q[verify_corrupt_register_i][verify_corrupt_bit_i[5:0]];
-                end
-            end else begin
-`endif
-            if (instruction_valid_i && instruction_ready_o) begin
-                if (!decode_legal || !exec_legal || pc_o > 32'hffff_fffb ||
-                    instruction_count_o == 32'hffff_ffff ||
-                    lhs_integrity_error || rhs_integrity_error) begin
-                    fault_o <= 1'b1;
-                end else begin
-                    if (exec_write) begin
-                        registers_q[rd] <= exec_result;
-                        register_checks_q[rd] <= exec_result_check;
-                        carry_q <= exec_carry;
-                        borrow_q <= exec_borrow;
-                        zero_q <= exec_zero;
-                    end
-                    retire_o <= 1'b1;
-                    pc_o <= pc_o + 32'd4;
-                    instruction_count_o <= instruction_count_o + 32'd1;
-                    if (exec_halt) begin
-                        halted_o <= 1'b1;
-                    end
-                end
+            retire_o <= retire_d;
+            halted_o <= halted_d;
+            fault_o <= fault_d;
+            pc_o <= pc_d;
+            instruction_count_o <= instruction_count_d;
+            if (register_write) begin
+                carry_q <= exec_carry;
+                borrow_q <= exec_borrow;
+                zero_q <= exec_zero;
             end
-`ifdef C256_FAULT_INJECTION
-            end
-`endif
         end
     end
 endmodule
