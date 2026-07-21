@@ -59,10 +59,10 @@ treated as side-channel resistant or suitable for protecting production keys.
 - Exhaustive masked-profile decode and linear-recombination assertions plus a
   12-global-step compositional control proof for entropy acceptance, deferred
   AND retirement, illegal/counter faults, and terminal-state stability.
-- Exhaustive combinational equivalence before and after full generic Yosys
-  synthesis for the masked-AND source network and the masked core's extracted
-  one-cycle transition. A deliberate synthesized-output mutation is rejected
-  by the same equivalence gate.
+- Exhaustive equivalence before and after full generic Yosys synthesis for the
+  masked-AND source network, its registered handshake/wipe wrapper, and the
+  masked core's extracted combinational transition. Deliberate combinational
+  and sequential synthesized-output mutations are rejected by the same gate.
 - A generic-gate Yosys synthesis audit that requires exactly two retained
   protected share-bank instances and one retained masked-AND boundary. Taint
   propagation checks every mapped top-level primitive and rejects cross-share
@@ -99,8 +99,8 @@ treated as side-channel resistant or suitable for protecting production keys.
 - Independent review or certification.
 - End-to-end RTL-to-netlist equivalence of the sequential masked core. The
   standalone combinational equivalence gate covers the extracted transition and
-  masked-AND source network, but not the retained register banks, registered
-  gadget state, or top-level state flops.
+  the retained masked-AND module has its own sequential equivalence proof, but
+  the protected register banks and top-level state flops remain uncovered.
 - An unbounded proof of either complete sequential core. Atomic
   protected-register storage is inductive and the common control transition is
   exhaustive, but both top-level composition checks remain bounded and use

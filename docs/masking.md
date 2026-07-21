@@ -94,21 +94,21 @@ leakage experiments are required before claiming side-channel resistance.
 
 ## RTL-to-synthesis equivalence
 
-`make equivalence` proves the standalone `c256_masked_and_comb` network and
-`c256_masked_core_step` transition unchanged by the complete generic Yosys
-`synth` flow. The transition module includes decode, entropy admission,
-provisioning arbitration, fault and wipe decisions, share-specific writeback,
-and every architectural next-state value, while treating the protected
-boundaries' responses as inputs. Because it is combinational, current state is
-an ordinary unconstrained input and direct SAT checks every input/state
-combination. A companion negative test forces one synthesized result-share bit
-low and requires `equiv_status` to reject it.
+`make equivalence` proves `c256_masked_and_comb`, the registered
+`c256_masked_and` wrapper, and `c256_masked_core_step` unchanged by the complete
+generic Yosys `synth` flow. The transition module includes decode, entropy
+admission, provisioning arbitration, fault and wipe decisions, share-specific
+writeback, and every architectural next-state value, while treating protected
+boundary responses as inputs. Direct SAT checks its every input/state
+combination. Asynchronous-reset normalization plus temporal induction covers the
+registered gadget's acceptance, wipe, response-valid, and held-result state.
+Companion negative tests force synthesized result-share data and sequential
+response validity low and require `equiv_status` to reject both.
 
 This is functional equivalence, not leakage equivalence. Synthesis may still
 replace a secure-looking source expression with a functionally identical but
-physically leaky gate network. The check also does not cover the retained
-sequential register banks, registered masked-AND state, or top-level state flops
-end to end.
+physically leaky gate network. The check does not yet cover the retained
+sequential register banks or top-level state flops end to end.
 
 ## Generic-gate netlist audit
 
@@ -137,8 +137,9 @@ This is structural evidence for the generic Yosys netlist, not physical
 separation. The retained banks and gadget are intentional trust boundaries:
 their internal behavior is covered by the corresponding RTL, formal-component,
 and concrete tests, while the taint audit covers integration around them. The
-separate equivalence gate covers the extracted combinational transition and AND
-network, not these retained sequential boundaries. Neither check establishes
+separate equivalence gate covers the extracted combinational transition and the
+complete registered AND module, but not the retained register banks. Neither
+check establishes
 glitch resistance, technology-cell behavior, floorplanning, routing distance,
 coupling, power, or EM leakage.
 

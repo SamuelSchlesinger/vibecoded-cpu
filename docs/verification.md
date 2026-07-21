@@ -43,8 +43,9 @@ C256 uses several intentionally different representations of the design:
   masked-core integration for hierarchy preservation and share-domain isolation.
 - `tests/netlist_separation.py` injects four structural violations and requires
   the netlist audit to reject each one.
-- `tests/synth_equivalence.py` compares masked combinational RTL with its fully
-  synthesized generic-gate form and requires a deliberate mutation to fail.
+- `tests/synth_equivalence.py` compares selected masked combinational and
+  sequential RTL with fully synthesized generic-gate forms and requires
+  deliberate mutations to fail.
 
 Sharing an encoding assignment does not make two executable models independent.
 The Rust, Python, and SystemVerilog semantics are therefore handwritten and
@@ -104,9 +105,9 @@ cross-checked rather than generated from one implementation.
     state stability.
 22. Direct Z3 proofs of opcode uniqueness, encoding injectivity, reserved-bit
     non-aliasing, and wide-add decomposition.
-23. Exhaustive combinational RTL-to-synthesis equivalence for the masked-AND
-    network and complete one-cycle masked-core transition, plus a negative test
-    that forces one synthesized result bit low and requires proof failure.
+23. RTL-to-synthesis equivalence for the masked-AND network, its registered
+    wrapper, and the complete combinational masked-core transition, plus
+    negative tests for synthesized result data and response-valid state.
 24. Generic-gate synthesis of the masked core followed by two-domain taint
     propagation over every mapped top-level primitive, plus negative tests for
     forbidden mixing, wrong-bank writeback, lost hierarchy, and public leakage.
@@ -164,14 +165,15 @@ whole-core integrity/wipe behavior. Those integration paths currently have
 concrete Verilator evidence; the data equations and integrity blocks have their
 separate proofs.
 
-`make equivalence` preprocesses and flattens each selected combinational module,
-runs the complete generic Yosys `synth` flow, then uses structural reduction and
-direct SAT to prove every output equivalent for every input. It covers the
-masked-AND source network and all logic inside `c256_masked_core_step`, with
-current state represented as unconstrained inputs. Its mutation test forces one
-synthesized masked-AND output bit low and is accepted only when `equiv_status`
-reports an unproven cell. This is not end-to-end sequential equivalence of the
-retained register banks, registered gadget, or top-level state flops.
+`make equivalence` preprocesses and flattens each selected module, then runs the
+complete generic Yosys `synth` flow. Structural reduction and direct SAT prove
+the masked-AND source network and all logic inside `c256_masked_core_step` for
+every input; current state is represented as unconstrained inputs. After
+asynchronous-reset normalization, temporal induction proves the registered
+`c256_masked_and` wrapper. Negative tests force one synthesized result bit and
+the sequential response-valid output low and are accepted only when
+`equiv_status` reports an unproven cell. This is not end-to-end sequential
+equivalence of the retained register banks or top-level state flops.
 
 The netlist audit is a fail-closed structural analysis of the generic-gate JSON
 emitted by the locally installed Yosys. It requires exactly two retained

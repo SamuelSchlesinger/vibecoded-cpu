@@ -16,12 +16,21 @@ TIMEOUT_SECONDS = 180
 class EquivalenceTarget:
     module: str
     sources: tuple[str, ...]
+    sequential: bool = False
 
 
 TARGETS = (
     EquivalenceTarget(
         module="c256_masked_and_comb",
         sources=("rtl/c256_masked_and_comb.sv",),
+    ),
+    EquivalenceTarget(
+        module="c256_masked_and",
+        sources=(
+            "rtl/c256_masked_and_comb.sv",
+            "rtl/c256_masked_and.sv",
+        ),
+        sequential=True,
     ),
     EquivalenceTarget(
         module="c256_masked_core_step",
@@ -46,22 +55,31 @@ def yosys_script(
         "proc",
         "flatten",
         "opt_clean",
-        # Stop equiv_opt immediately before its induction-based proof. The
-        # target is combinational, so direct structural reduction followed by
-        # SAT is complete and substantially faster for the wide rotators.
+        # Stop equiv_opt immediately before proof so the same explicit flow can
+        # be mutation-tested. Combinational targets use direct SAT; sequential
+        # targets normalize asynchronous reset and use temporal induction.
         "equiv_opt -run :prove synth",
     ]
     if gate_mutation is not None:
         commands.extend(("cd gate", gate_mutation, "cd .."))
-    commands.extend(
-        (
-            "equiv_make gold gate equiv",
-            "hierarchy -top equiv",
-            "equiv_struct",
-            "equiv_simple",
-            "equiv_status -assert",
+    if target.sequential:
+        commands.extend(
+            (
+                "async2sync gold gate",
+                "equiv_make gold gate equiv",
+                "equiv_induct equiv",
+            )
         )
-    )
+    else:
+        commands.extend(
+            (
+                "equiv_make gold gate equiv",
+                "hierarchy -top equiv",
+                "equiv_struct",
+                "equiv_simple",
+            )
+        )
+    commands.append("equiv_status -assert")
     return "; ".join(commands)
 
 
@@ -101,23 +119,42 @@ def main() -> int:
             )
         print(f"synthesis equivalence: {target.module} passed")
 
-    # Force one synthesized gadget result bit low. A failure specifically at
-    # equiv_status demonstrates that the proof gate rejects a semantic change,
-    # rather than merely checking that synthesis completed.
-    mutation = "connect -set result_share0_o[0] 1'0"
-    negative = run_yosys(
+    # Force one synthesized combinational result bit low. A failure specifically
+    # at equiv_status demonstrates that the proof gate rejects a semantic
+    # change, rather than merely checking that synthesis completed.
+    comb_negative = run_yosys(
         yosys,
-        yosys_script(TARGETS[0], gate_mutation=mutation),
+        yosys_script(
+            TARGETS[0],
+            gate_mutation="connect -set result_share0_o[0] 1'0",
+        ),
     )
-    negative_output = output_for(negative)
-    if negative.returncode == 0:
-        raise AssertionError("synthesized gate mutation unexpectedly passed")
-    if "unproven $equiv" not in negative_output:
+    comb_negative_output = output_for(comb_negative)
+    if comb_negative.returncode == 0:
+        raise AssertionError("combinational gate mutation unexpectedly passed")
+    if "unproven $equiv" not in comb_negative_output:
         raise AssertionError(
-            "synthesized gate mutation failed for the wrong reason\n"
-            f"{negative_output}"
+            "combinational gate mutation failed for the wrong reason\n"
+            f"{comb_negative_output}"
         )
-    print("synthesis equivalence: deliberate gate mutation rejected")
+    print("synthesis equivalence: combinational gate mutation rejected")
+
+    sequential_negative = run_yosys(
+        yosys,
+        yosys_script(
+            TARGETS[1],
+            gate_mutation="connect -set response_valid_o 1'0",
+        ),
+    )
+    sequential_negative_output = output_for(sequential_negative)
+    if sequential_negative.returncode == 0:
+        raise AssertionError("sequential gate mutation unexpectedly passed")
+    if "unproven $equiv" not in sequential_negative_output:
+        raise AssertionError(
+            "sequential gate mutation failed for the wrong reason\n"
+            f"{sequential_negative_output}"
+        )
+    print("synthesis equivalence: sequential gate mutation rejected")
     return 0
 
 
