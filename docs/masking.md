@@ -96,19 +96,23 @@ leakage experiments are required before claiming side-channel resistance.
 
 `make equivalence` proves `c256_masked_and_comb`, the registered
 `c256_masked_and` wrapper, and `c256_masked_core_step` unchanged by the complete
-generic Yosys `synth` flow. The transition module includes decode, entropy
-admission, provisioning arbitration, fault and wipe decisions, share-specific
-writeback, and every architectural next-state value, while treating protected
-boundary responses as inputs. Direct SAT checks its every input/state
-combination. Asynchronous-reset normalization plus temporal induction covers the
-registered gadget's acceptance, wipe, response-valid, and held-result state.
-Companion negative tests force synthesized result-share data and sequential
-response validity low and require `equiv_status` to reject both.
+generic Yosys `synth` flow. It also proves the lane and wide integrity logic,
+protected-register storage element, and wipe controller used inside each share
+bank. The transition module includes decode, entropy admission, provisioning
+arbitration, fault and wipe decisions, share-specific writeback, and every
+architectural next-state value, while treating protected boundary responses as
+inputs. Direct SAT checks every combinational input/state combination.
+Asynchronous-reset normalization plus temporal induction covers the protected
+register and the registered gadget's acceptance, wipe, response-valid, and
+held-result state. Companion negative tests alter synthesized protected state,
+result-share data, and response validity and require `equiv_status` to reject
+all three.
 
 This is functional equivalence, not leakage equivalence. Synthesis may still
 replace a secure-looking source expression with a functionally identical but
 physically leaky gate network. The check does not yet cover the retained
-sequential register banks or top-level state flops end to end.
+32-entry register-bank composition or top-level state flops end to end, even
+though the bank's individual security-critical primitives are covered.
 
 ## Generic-gate netlist audit
 
@@ -138,8 +142,9 @@ separation. The retained banks and gadget are intentional trust boundaries:
 their internal behavior is covered by the corresponding RTL, formal-component,
 and concrete tests, while the taint audit covers integration around them. The
 separate equivalence gate covers the extracted combinational transition and the
-complete registered AND module, but not the retained register banks. Neither
-check establishes
+complete registered AND module, plus every security-critical primitive within
+the retained register banks. It does not prove each complete 32-instance bank
+composition. Neither check establishes
 glitch resistance, technology-cell behavior, floorplanning, routing distance,
 coupling, power, or EM leakage.
 

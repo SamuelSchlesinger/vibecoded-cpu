@@ -146,8 +146,9 @@ The project deliberately uses independent representations:
 2. SystemVerilog defines the synthesizable implementation.
 3. Python/Z3 checks encoding structure and mathematical properties.
 4. Yosys SMTBMC translates the RTL itself and asks Z3 to prove assertions.
-5. Yosys direct equivalence compares the extracted masked transition and both
-   combinational and registered masked-AND modules across generic synthesis.
+5. Yosys direct equivalence compares integrity and protected-state primitives,
+   the extracted masked transition, and both masked-AND modules across generic
+   synthesis.
 6. A differential test sends randomized vectors through Verilator and compares
    the results with an independent Python model.
 
@@ -181,12 +182,13 @@ share-tainted public/control paths, and allows both input domains to meet only a
 the reviewed gadget. Mutation tests demonstrate that loss of hierarchy,
 wrong-bank wiring, an extra mixed gate, and a public leak all fail the gate.
 
-A separate equivalence gate proves the combinational masked-AND network, its
-registered handshake/wipe wrapper, and the extracted one-cycle masked-core
-transition unchanged by full generic synthesis. Negative tests alter
-combinational result data and sequential response validity and require both
-proofs to fail. This does not yet cover the retained sequential register banks
-or top-level state flops end to end.
+A separate equivalence gate proves the integrity encoders/checkers, protected
+register, wipe controller, combinational and registered masked-AND modules, and
+the extracted one-cycle masked-core transition unchanged by full generic
+synthesis. Negative tests alter protected state, masked result data, and
+sequential response validity and require every mutation to fail. This does not
+yet cover the complete 32-entry register-bank composition or top-level state
+flops end to end.
 
 The next security gate is technology-specific: map to a concrete cell library,
 assign non-overlapping floorplan regions, constrain placement and routing,

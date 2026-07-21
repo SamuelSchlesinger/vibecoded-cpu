@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed RTL-to-synthesis equivalence checks for masked logic."""
+"""Fail-closed RTL-to-synthesis equivalence for security-critical logic."""
 
 from __future__ import annotations
 
@@ -17,31 +17,81 @@ class EquivalenceTarget:
     module: str
     sources: tuple[str, ...]
     sequential: bool = False
+    gate_mutation: str | None = None
 
+
+INTEGRITY_TARGET = EquivalenceTarget(
+    module="c256_integrity",
+    sources=("rtl/c256_integrity.sv",),
+)
+INTEGRITY_CHECK_TARGET = EquivalenceTarget(
+    module="c256_integrity_check",
+    sources=(
+        "rtl/c256_integrity.sv",
+        "rtl/c256_integrity_check.sv",
+    ),
+)
+WIDE_INTEGRITY_ENCODE_TARGET = EquivalenceTarget(
+    module="c256_wide_integrity_encode",
+    sources=(
+        "rtl/c256_integrity.sv",
+        "rtl/c256_wide_integrity_encode.sv",
+    ),
+)
+WIDE_INTEGRITY_CHECK_TARGET = EquivalenceTarget(
+    module="c256_wide_integrity_check",
+    sources=(
+        "rtl/c256_integrity.sv",
+        "rtl/c256_wide_integrity_encode.sv",
+        "rtl/c256_wide_integrity_check.sv",
+    ),
+)
+PROTECTED_REGISTER_TARGET = EquivalenceTarget(
+    module="c256_protected_register",
+    sources=("rtl/c256_protected_register.sv",),
+    sequential=True,
+    gate_mutation="connect -set data_o[0] 1'0",
+)
+WIPE_CONTROL_TARGET = EquivalenceTarget(
+    module="c256_wipe_control",
+    sources=("rtl/c256_wipe_control.sv",),
+    sequential=True,
+)
+MASKED_AND_COMB_TARGET = EquivalenceTarget(
+    module="c256_masked_and_comb",
+    sources=("rtl/c256_masked_and_comb.sv",),
+    gate_mutation="connect -set result_share0_o[0] 1'0",
+)
+MASKED_AND_TARGET = EquivalenceTarget(
+    module="c256_masked_and",
+    sources=(
+        "rtl/c256_masked_and_comb.sv",
+        "rtl/c256_masked_and.sv",
+    ),
+    sequential=True,
+    gate_mutation="connect -set response_valid_o 1'0",
+)
+MASKED_CORE_STEP_TARGET = EquivalenceTarget(
+    module="c256_masked_core_step",
+    sources=(
+        "rtl/c256_decode.sv",
+        "rtl/c256_control.sv",
+        "rtl/c256_masked_decode.sv",
+        "rtl/c256_masked_exec.sv",
+        "rtl/c256_masked_core_step.sv",
+    ),
+)
 
 TARGETS = (
-    EquivalenceTarget(
-        module="c256_masked_and_comb",
-        sources=("rtl/c256_masked_and_comb.sv",),
-    ),
-    EquivalenceTarget(
-        module="c256_masked_and",
-        sources=(
-            "rtl/c256_masked_and_comb.sv",
-            "rtl/c256_masked_and.sv",
-        ),
-        sequential=True,
-    ),
-    EquivalenceTarget(
-        module="c256_masked_core_step",
-        sources=(
-            "rtl/c256_decode.sv",
-            "rtl/c256_control.sv",
-            "rtl/c256_masked_decode.sv",
-            "rtl/c256_masked_exec.sv",
-            "rtl/c256_masked_core_step.sv",
-        ),
-    ),
+    INTEGRITY_TARGET,
+    INTEGRITY_CHECK_TARGET,
+    WIDE_INTEGRITY_ENCODE_TARGET,
+    WIDE_INTEGRITY_CHECK_TARGET,
+    PROTECTED_REGISTER_TARGET,
+    WIPE_CONTROL_TARGET,
+    MASKED_AND_COMB_TARGET,
+    MASKED_AND_TARGET,
+    MASKED_CORE_STEP_TARGET,
 )
 
 
@@ -119,42 +169,24 @@ def main() -> int:
             )
         print(f"synthesis equivalence: {target.module} passed")
 
-    # Force one synthesized combinational result bit low. A failure specifically
-    # at equiv_status demonstrates that the proof gate rejects a semantic
-    # change, rather than merely checking that synthesis completed.
-    comb_negative = run_yosys(
-        yosys,
-        yosys_script(
-            TARGETS[0],
-            gate_mutation="connect -set result_share0_o[0] 1'0",
-        ),
-    )
-    comb_negative_output = output_for(comb_negative)
-    if comb_negative.returncode == 0:
-        raise AssertionError("combinational gate mutation unexpectedly passed")
-    if "unproven $equiv" not in comb_negative_output:
-        raise AssertionError(
-            "combinational gate mutation failed for the wrong reason\n"
-            f"{comb_negative_output}"
+    # Each deliberate gate-level semantic change must fail specifically at the
+    # equivalence assertion, rather than during parsing or synthesis.
+    for target in TARGETS:
+        if target.gate_mutation is None:
+            continue
+        negative = run_yosys(
+            yosys,
+            yosys_script(target, gate_mutation=target.gate_mutation),
         )
-    print("synthesis equivalence: combinational gate mutation rejected")
-
-    sequential_negative = run_yosys(
-        yosys,
-        yosys_script(
-            TARGETS[1],
-            gate_mutation="connect -set response_valid_o 1'0",
-        ),
-    )
-    sequential_negative_output = output_for(sequential_negative)
-    if sequential_negative.returncode == 0:
-        raise AssertionError("sequential gate mutation unexpectedly passed")
-    if "unproven $equiv" not in sequential_negative_output:
-        raise AssertionError(
-            "sequential gate mutation failed for the wrong reason\n"
-            f"{sequential_negative_output}"
-        )
-    print("synthesis equivalence: sequential gate mutation rejected")
+        negative_output = output_for(negative)
+        if negative.returncode == 0:
+            raise AssertionError(f"{target.module}: mutation unexpectedly passed")
+        if "unproven $equiv" not in negative_output:
+            raise AssertionError(
+                f"{target.module}: mutation failed for the wrong reason\n"
+                f"{negative_output}"
+            )
+        print(f"synthesis equivalence: {target.module} mutation rejected")
     return 0
 
 
