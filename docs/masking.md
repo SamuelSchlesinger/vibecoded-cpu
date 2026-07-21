@@ -117,13 +117,17 @@ replace a secure-looking source expression with a functionally identical but
 physically leaky gate network. The check covers each retained 32-entry bank and
 the complete sequential masked core by proved-module composition.
 
-## Generic-gate netlist audit
+## Generic-gate and iCE40 netlist audits
 
-`make netlist` runs Yosys `synth -flatten` while preserving the two protected
-share-bank instances and the complete registered masked-AND instance with
-`keep_hierarchy`. The remaining top-level logic is mapped to Yosys generic
-one-bit gates and registers. `formal/check_netlist_separation.py` then performs
-a conservative two-domain taint propagation:
+`make netlist` runs Yosys `synth -flatten`, and `make ice40` runs
+`synth_ice40`, while preserving the two protected share-bank instances and the
+complete registered masked-AND instance with `keep_hierarchy`. The first maps
+the integration to generic one-bit cells; the second maps it to reviewed iCE40
+LUT, carry, and flip-flop primitives. Both require the complete reachable
+module hierarchy to terminate in classified cells.
+
+`formal/check_netlist_separation.py` then performs a conservative two-domain
+taint propagation:
 
 - provisioning inputs and each bank's data outputs seed their corresponding
   share domain;
@@ -135,12 +139,15 @@ a conservative two-domain taint propagation:
 - no other mapped primitive may combine both domains; and
 - no top-level public output may depend on either share.
 
-On the current netlist this checks 14,711 mapped top-level cells and 16,278
-share-tainted bits with zero forbidden mixed cells. The companion mutation test
-proves the checker rejects an injected mixed gate, a cross-bank write, a removed
-hierarchy attribute, and a share wired to a public output.
+The current generic artifact checks 14,711 mapped integration cells, 125,063
+instance-expanded cells, and 16,278 share-tainted bits. The iCE40 artifact
+checks 10,522 mapped integration primitives, 62,556 instance-expanded
+primitives, and 12,288 share-tainted bits. Both find zero forbidden mixed cells.
+Their companion mutation tests reject a mixed cell, unclassified cells at the
+top and within the retained gadget, a cross-bank write, a removed hierarchy
+attribute, and a share wired to a public output.
 
-This is structural evidence for the generic Yosys netlist, not physical
+These are structural results for the Yosys netlists, not evidence of physical
 separation. The retained banks and gadget are intentional trust boundaries:
 their internal behavior is covered by the corresponding RTL, formal-component,
 and concrete tests, while the taint audit covers integration around them. The
@@ -150,9 +157,13 @@ security-critical primitive within the retained register banks, and
 compositionally proves each complete 32-instance bank and the complete
 sequential masked core. The transition and public state are flattened and
 inspected by the netlist audit; they are retained only inside the separate
-equivalence flow. Neither check establishes
-glitch resistance, technology-cell behavior, floorplanning, routing distance,
-coupling, power, or EM leakage.
+equivalence flow. Neither check establishes glitch resistance, physical
+technology-cell behavior, floorplanning, routing distance, coupling, power, or
+EM leakage.
+
+The iCE40 result is not a device-fit or bitstream claim: no part, package,
+clock, pinout, placement, or routing is selected. See
+[`technology.md`](technology.md) for the exact mapping boundary.
 
 ## Verification boundary
 

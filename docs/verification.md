@@ -41,10 +41,10 @@ C256 uses several intentionally different representations of the design:
 - `formal/prove_isa.py` proves encoding structure directly with Z3 bit-vectors.
 - `formal/prove_masked_and_probing.py` checks the gadget's scoped one-bit stable
   single-probe distributions.
-- `formal/check_netlist_separation.py` audits the synthesized generic-gate
-  masked-core integration for hierarchy preservation and share-domain isolation.
-- `tests/netlist_separation.py` injects four structural violations and requires
-  the netlist audit to reject each one.
+- `formal/check_netlist_separation.py` audits generic-gate and iCE40-primitive
+  masked-core artifacts for mapped-hierarchy closure and share-domain isolation.
+- `tests/netlist_separation.py` injects six structural violations into each
+  mapping profile and requires the netlist audit to reject each one.
 - `tests/synth_equivalence.py` compares selected security-critical
   combinational and sequential RTL with fully synthesized generic-gate forms
   and requires deliberate mutations to fail.
@@ -113,9 +113,10 @@ cross-checked rather than generated from one implementation.
     wrapper, the masked-core transition and state register, and the complete
     sequential masked core by proved-module composition, plus six semantic
     mutation tests.
-24. Generic-gate synthesis of the masked core followed by two-domain taint
-    propagation over every mapped top-level primitive, plus negative tests for
-    forbidden mixing, wrong-bank writeback, lost hierarchy, and public leakage.
+24. Generic-gate and iCE40-primitive synthesis of the masked core followed by
+    complete reachable-hierarchy classification and two-domain taint propagation
+    over every mapped integration primitive, plus six fail-closed mutations per
+    profile.
 
 ## Proof boundary
 
@@ -200,14 +201,22 @@ proof-only retained boundaries are not trust boundaries in `make netlist`: the
 security netlist flattens and taint-checks the transition and state logic gate by
 gate. Only the protected banks and masked AND remain retained there.
 
-The netlist audit is a fail-closed structural analysis of the generic-gate JSON
-emitted by the locally installed Yosys. It requires exactly two retained
-`c256_register_file` cells and one retained `c256_masked_and` cell, then
-flattens and taint-checks the integration logic around them. Gadget outputs are
-explicitly relabeled as reviewed remasked shares; this is the sole allowed
-cross-domain boundary. The audit is sensitive to the generated structure and
-has mutation evidence, but the audit itself is not an equivalence proof, a
-technology mapping, a placement/routing check, or a physical leakage theorem.
+The netlist audit is a fail-closed structural analysis of both generic-gate and
+iCE40-primitive JSON emitted by the locally installed Yosys. It requires exactly
+two retained `c256_register_file` cells and one retained `c256_masked_and` cell,
+then taint-checks the mapped integration logic around them. It also recursively
+expands every retained instance, requires the exact reviewed user-module graph,
+and rejects any leaf cell outside the selected generic or iCE40 profile. Gadget
+outputs are explicitly relabeled as reviewed remasked shares; this is the sole
+allowed cross-domain boundary.
+
+The current generic artifact has 14,711 mapped integration cells and 125,063
+instance-expanded mapped cells. The iCE40 artifact has 10,522 mapped integration
+primitives and 62,556 instance-expanded primitives. The latter is genuine FPGA
+primitive mapping, but no part, fit, timing, placement, routing, or bitstream is
+selected. Both audits are sensitive to generated structure and have six
+fail-closed mutations; neither is an equivalence proof or a physical leakage
+theorem. See [`technology.md`](technology.md).
 
 The complete ordinary top-level core is not proved unbounded. Its ten-step proof
 is assume-guarantee: `formal/c256_exec_contract.sv` keeps 256-bit results symbolic

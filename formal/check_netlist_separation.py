@@ -16,6 +16,30 @@ GADGET_TYPE = "c256_masked_and"
 SHARE0 = "share0"
 SHARE1 = "share1"
 SHARES = frozenset((SHARE0, SHARE1))
+GENERIC_TECHNOLOGY = "generic"
+ICE40_TECHNOLOGY = "ice40"
+TECHNOLOGIES = (GENERIC_TECHNOLOGY, ICE40_TECHNOLOGY)
+ICE40_MAPPED_CELL_TYPES = frozenset(
+    (
+        "SB_CARRY",
+        "SB_DFFER",
+        "SB_DFFR",
+        "SB_LUT4",
+    )
+)
+EXPECTED_HIERARCHY_MODULES = frozenset(
+    (
+        "c256_masked_and",
+        "c256_masked_core",
+        "c256_protected_register",
+        "c256_register_file",
+        "c256_register_file_select_check",
+        "c256_register_file_select_data",
+        "c256_register_file_write_logic",
+        "c256_wide_integrity_check",
+        "c256_wipe_control",
+    )
+)
 
 Bit = int | str
 Cell = dict[str, Any]
@@ -86,6 +110,7 @@ GADGET_PORT_POLICY: PortPolicy = {
 class AuditResult:
     errors: list[str] = field(default_factory=list)
     mapped_cells: int = 0
+    hierarchy_mapped_cells: int = 0
     mixed_cells: int = 0
     labeled_bits: int = 0
 
@@ -121,6 +146,87 @@ def _cell_outputs(cell: Cell) -> Iterable[tuple[str, list[Bit]]]:
     for port, bits in cell.get("connections", {}).items():
         if directions.get(port) in {"output", "inout"}:
             yield port, bits
+
+
+def _has_complete_direction_metadata(cell: Cell) -> bool:
+    directions = cell.get("port_directions")
+    connections = cell.get("connections")
+    return (
+        isinstance(directions, dict)
+        and isinstance(connections, dict)
+        and set(directions) == set(connections)
+        and "input" in directions.values()
+        and "output" in directions.values()
+    )
+
+
+def _is_mapped_cell_type(cell_type: Any, technology: str) -> bool:
+    if not isinstance(cell_type, str):
+        return False
+    if technology == GENERIC_TECHNOLOGY:
+        return cell_type.startswith("$_")
+    if technology == ICE40_TECHNOLOGY:
+        return cell_type in ICE40_MAPPED_CELL_TYPES
+    raise ValueError(f"unsupported mapping technology: {technology}")
+
+
+def _audit_mapped_hierarchy(
+    modules: dict[str, Module], technology: str, result: AuditResult
+) -> None:
+    """Require the complete reachable hierarchy to end in reviewed cells."""
+
+    reachable = {TOP_MODULE}
+    invalid_interfaces: set[str] = set()
+    unmapped: set[str] = set()
+    recursive: set[str] = set()
+    counts: dict[str, int] = {}
+
+    def count_module(module_name: str, stack: tuple[str, ...]) -> int:
+        if module_name in counts:
+            return counts[module_name]
+        if module_name in stack:
+            recursive.add(" -> ".join(stack + (module_name,)))
+            return 0
+
+        module = modules.get(module_name, {})
+        count = 0
+        for cell_name, cell in module.get("cells", {}).items():
+            cell_type = cell.get("type")
+            if cell_type == "$scopeinfo":
+                continue
+            if _is_mapped_cell_type(cell_type, technology):
+                count += 1
+                if not _has_complete_direction_metadata(cell):
+                    invalid_interfaces.add(f"{module_name}.{cell_name}")
+            elif isinstance(cell_type, str) and cell_type in modules:
+                reachable.add(cell_type)
+                count += count_module(cell_type, stack + (module_name,))
+            else:
+                unmapped.add(f"{module_name}.{cell_name}:{cell_type}")
+        counts[module_name] = count
+        return count
+
+    result.hierarchy_mapped_cells = count_module(TOP_MODULE, ())
+    if recursive:
+        result.errors.append(
+            "recursive user-module hierarchy: " + ", ".join(sorted(recursive))
+        )
+    if unmapped:
+        result.errors.append(
+            "reachable hierarchy contains non-mapped cells: "
+            + ", ".join(sorted(unmapped)[:8])
+        )
+    if invalid_interfaces:
+        result.errors.append(
+            "reachable mapped cells have incomplete direction metadata: "
+            + ", ".join(sorted(invalid_interfaces)[:8])
+        )
+    if reachable != EXPECTED_HIERARCHY_MODULES:
+        result.errors.append(
+            "unreviewed reachable module hierarchy; "
+            f"missing={sorted(EXPECTED_HIERARCHY_MODULES - reachable)}, "
+            f"extra={sorted(reachable - EXPECTED_HIERARCHY_MODULES)}"
+        )
 
 
 def _find_boundary(
@@ -286,9 +392,13 @@ def _check_untainted(
         )
 
 
-def audit_design(design: dict[str, Any]) -> AuditResult:
+def audit_design(
+    design: dict[str, Any], technology: str = GENERIC_TECHNOLOGY
+) -> AuditResult:
     """Audit one Yosys JSON design and return every structural violation."""
 
+    if technology not in TECHNOLOGIES:
+        raise ValueError(f"unsupported mapping technology: {technology}")
     result = AuditResult()
     modules = design.get("modules")
     if not isinstance(modules, dict) or TOP_MODULE not in modules:
@@ -344,7 +454,8 @@ def audit_design(design: dict[str, Any]) -> AuditResult:
     unexpected_user_cells = [
         f"{name}:{cell.get('type')}"
         for name, cell in cells.items()
-        if not str(cell.get("type", "")).startswith(("$", "$_"))
+        if not str(cell.get("type", "")).startswith("$")
+        and not _is_mapped_cell_type(cell.get("type"), technology)
         and name not in expected_user_cells
     ]
     if unexpected_user_cells:
@@ -383,7 +494,7 @@ def audit_design(design: dict[str, Any]) -> AuditResult:
     unmapped = [
         f"{name}:{cell.get('type')}"
         for name, cell in mapped_cells.items()
-        if not str(cell.get("type", "")).startswith("$_")
+        if not _is_mapped_cell_type(cell.get("type"), technology)
     ]
     if unmapped:
         result.errors.append(
@@ -392,21 +503,15 @@ def audit_design(design: dict[str, Any]) -> AuditResult:
         )
     invalid_interfaces = []
     for name, cell in mapped_cells.items():
-        directions = cell.get("port_directions")
-        connections = cell.get("connections")
-        if (
-            not isinstance(directions, dict)
-            or not isinstance(connections, dict)
-            or set(directions) != set(connections)
-            or "input" not in directions.values()
-            or "output" not in directions.values()
-        ):
+        if not _has_complete_direction_metadata(cell):
             invalid_interfaces.append(name)
     if invalid_interfaces:
         result.errors.append(
             "mapped cells have incomplete direction metadata: "
             + ", ".join(sorted(invalid_interfaces)[:8])
         )
+
+    _audit_mapped_hierarchy(modules, technology, result)
 
     changed = True
     while changed:
@@ -500,10 +605,16 @@ def main(argv: list[str] | None = None) -> int:
         )
     )
     parser.add_argument("netlist", type=Path)
+    parser.add_argument(
+        "--technology",
+        choices=TECHNOLOGIES,
+        default=GENERIC_TECHNOLOGY,
+        help="mapped-cell profile to require (default: generic)",
+    )
     args = parser.parse_args(argv)
 
     try:
-        result = audit_design(load_design(args.netlist))
+        result = audit_design(load_design(args.netlist), args.technology)
     except (OSError, ValueError, json.JSONDecodeError) as error:
         print(f"netlist separation: unable to read netlist: {error}", file=sys.stderr)
         return 2
@@ -515,8 +626,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(
-        "netlist separation: 2 protected share banks and 1 reviewed masked-AND "
+        f"netlist separation ({args.technology}): 2 protected share banks and "
+        "1 reviewed masked-AND "
         f"boundary preserved; {result.mapped_cells} mapped cells and "
+        f"{result.hierarchy_mapped_cells} hierarchy-expanded mapped cells; "
         f"{result.labeled_bits} share-tainted bits checked; "
         f"{result.mixed_cells} forbidden mixed cells"
     )

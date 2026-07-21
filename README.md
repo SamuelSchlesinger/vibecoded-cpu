@@ -23,8 +23,9 @@ The project now has two checked execution profiles:
   state primitives, compositional equivalence for the complete protected
   register bank and complete sequential masked core, and equivalence for both
   masked-AND layers;
-- a fail-closed generic-gate netlist audit that preserves the two share banks
-  and sole reviewed nonlinear boundary, then rejects unintended share mixing;
+- fail-closed generic-gate and iCE40-primitive netlist audits that preserve the
+  two share banks and sole reviewed nonlinear boundary, require complete mapped
+  hierarchies, and reject unintended share mixing;
 - randomized differential tests through Verilator; and
 - compositional formal RTL properties discharged by Yosys SMTBMC and Z3.
 
@@ -50,7 +51,7 @@ make test
 ```
 
 Individual gates are available as `make rust-test`, `make rtl-test`,
-`make formal`, `make z3`, `make equivalence`, and `make netlist`.
+`make formal`, `make z3`, `make equivalence`, `make netlist`, and `make ice40`.
 
 ## Try the simulator
 
@@ -64,3 +65,5 @@ cargo run --quiet --bin c256 -- disasm /tmp/c256-smoke.hex
 The [architecture](docs/architecture.md), [threat model](docs/threat-model.md),
 [instruction set](docs/isa.md), [masking model](docs/masking.md), and
 [verification boundary](docs/verification.md) are documented under `docs/`.
+The [technology-mapping boundary](docs/technology.md) separates mapped-netlist
+evidence from the physical implementation work that remains.

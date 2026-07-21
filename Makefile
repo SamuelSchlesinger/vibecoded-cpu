@@ -1,4 +1,4 @@
-.PHONY: test rust-test rust-lint rtl-test formal z3 equivalence netlist lint clean
+.PHONY: test rust-test rust-lint rtl-test formal z3 equivalence netlist ice40 lint clean
 
 BUILD_DIR := build
 
@@ -38,8 +38,9 @@ MASKED_REGISTER_SIM := $(MASKED_REGISTER_OBJ_DIR)/Vc256_masked_register_file
 MASKED_CORE_OBJ_DIR := $(BUILD_DIR)/masked_core_obj_dir
 MASKED_CORE_SIM := $(MASKED_CORE_OBJ_DIR)/Vc256_masked_core
 MASKED_CORE_NETLIST := $(BUILD_DIR)/c256_masked_core_netlist.json
+MASKED_CORE_ICE40_NETLIST := $(BUILD_DIR)/c256_masked_core_ice40_netlist.json
 
-test: rust-lint rust-test lint rtl-test formal z3 equivalence netlist
+test: rust-lint rust-test lint rtl-test formal z3 equivalence netlist ice40
 
 rust-lint:
 	cargo fmt -- --check
@@ -157,6 +158,14 @@ $(MASKED_CORE_NETLIST): $(MASKED_CORE_RTL) Makefile
 netlist: $(MASKED_CORE_NETLIST)
 	python3 formal/check_netlist_separation.py $(MASKED_CORE_NETLIST)
 	python3 tests/netlist_separation.py $(MASKED_CORE_NETLIST)
+
+$(MASKED_CORE_ICE40_NETLIST): $(MASKED_CORE_RTL) Makefile
+	mkdir -p $(BUILD_DIR)
+	yosys -q -p 'read_verilog -sv $(MASKED_CORE_RTL); synth_ice40 -top c256_masked_core -json $@; check -assert'
+
+ice40: $(MASKED_CORE_ICE40_NETLIST)
+	python3 formal/check_netlist_separation.py --technology ice40 $(MASKED_CORE_ICE40_NETLIST)
+	python3 tests/netlist_separation.py --technology ice40 $(MASKED_CORE_ICE40_NETLIST)
 
 clean:
 	rm -rf $(BUILD_DIR) target

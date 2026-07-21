@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 from typing import Any
@@ -10,11 +11,19 @@ from typing import Any
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPOSITORY_ROOT))
 
-from formal.check_netlist_separation import audit_design, load_design
+from formal.check_netlist_separation import (
+    GENERIC_TECHNOLOGY,
+    ICE40_TECHNOLOGY,
+    TECHNOLOGIES,
+    audit_design,
+    load_design,
+)
 
 
-def expect_failure(design: dict[str, Any], expected: str) -> None:
-    result = audit_design(design)
+def expect_failure(
+    design: dict[str, Any], technology: str, expected: str
+) -> None:
+    result = audit_design(design, technology)
     if result.ok:
         raise AssertionError(f"mutation unexpectedly passed: {expected}")
     if not any(expected in error for error in result.errors):
@@ -34,13 +43,60 @@ def maximum_top_bit(top: dict[str, Any]) -> int:
     return max(bits)
 
 
-def main() -> int:
-    if len(sys.argv) != 2:
-        print(f"usage: {sys.argv[0]} NETLIST.json", file=sys.stderr)
-        return 2
+def forbidden_mixer(
+    technology: str, share0_bit: int, share1_bit: int, output_bit: int
+) -> dict[str, Any]:
+    common = {
+        "hide_name": 0,
+        "attributes": {"src": "tests/netlist_separation.py"},
+    }
+    if technology == GENERIC_TECHNOLOGY:
+        return common | {
+            "type": "$_AND_",
+            "parameters": {},
+            "port_directions": {"A": "input", "B": "input", "Y": "output"},
+            "connections": {
+                "A": [share0_bit],
+                "B": [share1_bit],
+                "Y": [output_bit],
+            },
+        }
+    if technology == ICE40_TECHNOLOGY:
+        return common | {
+            "type": "SB_LUT4",
+            "parameters": {"LUT_INIT": "1000000000000000"},
+            "port_directions": {
+                "I0": "input",
+                "I1": "input",
+                "I2": "input",
+                "I3": "input",
+                "O": "output",
+            },
+            "connections": {
+                "I0": [share0_bit],
+                "I1": [share1_bit],
+                "I2": ["0"],
+                "I3": ["0"],
+                "O": [output_bit],
+            },
+        }
+    raise ValueError(f"unsupported mapping technology: {technology}")
 
-    design = load_design(Path(sys.argv[1]))
-    baseline = audit_design(design)
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Mutation tests for the C256 share-separation audit"
+    )
+    parser.add_argument("netlist", type=Path)
+    parser.add_argument(
+        "--technology",
+        choices=TECHNOLOGIES,
+        default=GENERIC_TECHNOLOGY,
+    )
+    args = parser.parse_args()
+
+    design = load_design(args.netlist)
+    baseline = audit_design(design, args.technology)
     if not baseline.ok:
         raise AssertionError(f"baseline netlist failed: {baseline.errors!r}")
 
@@ -50,46 +106,76 @@ def main() -> int:
     share1_bank = cells["register_file.share1_bank"]
 
     injected_name = "test_forbidden_share_mixer"
-    cells[injected_name] = {
+    cells[injected_name] = forbidden_mixer(
+        args.technology,
+        share0_bank["connections"]["lhs_data_o"][0],
+        share1_bank["connections"]["lhs_data_o"][0],
+        maximum_top_bit(top) + 1,
+    )
+    expect_failure(design, args.technology, "forbidden share mixing")
+    del cells[injected_name]
+
+    unmapped_name = "test_unclassified_mapped_cell"
+    cells[unmapped_name] = {
         "hide_name": 0,
-        "type": "$_AND_",
+        "type": (
+            "$and"
+            if args.technology == GENERIC_TECHNOLOGY
+            else "SB_RAM40_4K"
+        ),
         "parameters": {},
         "attributes": {"src": "tests/netlist_separation.py"},
-        "port_directions": {"A": "input", "B": "input", "Y": "output"},
+        "port_directions": {"A": "input", "Y": "output"},
         "connections": {
-            "A": [share0_bank["connections"]["lhs_data_o"][0]],
-            "B": [share1_bank["connections"]["lhs_data_o"][0]],
+            "A": ["0"],
             "Y": [maximum_top_bit(top) + 1],
         },
     }
-    expect_failure(design, "forbidden share mixing")
-    del cells[injected_name]
+    expect_failure(design, args.technology, "top contains non-mapped cells")
+    del cells[unmapped_name]
+
+    gadget_implementation = design["modules"]["c256_masked_and"]["cells"]
+    nested_name, nested_cell = next(
+        (name, cell)
+        for name, cell in gadget_implementation.items()
+        if cell["type"] != "$scopeinfo"
+    )
+    original_nested_type = nested_cell["type"]
+    nested_cell["type"] = (
+        "$and"
+        if args.technology == GENERIC_TECHNOLOGY
+        else "SB_RAM40_4K"
+    )
+    expect_failure(
+        design, args.technology, "reachable hierarchy contains non-mapped cells"
+    )
+    gadget_implementation[nested_name]["type"] = original_nested_type
 
     original_write_bit = share0_bank["connections"]["write_data_i"][0]
     share0_bank["connections"]["write_data_i"][0] = share1_bank[
         "connections"
     ]["lhs_data_o"][0]
-    expect_failure(design, "share0_bank.write_data_i")
+    expect_failure(design, args.technology, "share0_bank.write_data_i")
     share0_bank["connections"]["write_data_i"][0] = original_write_bit
 
     original_keep = share0_bank["attributes"].pop("keep_hierarchy")
-    expect_failure(design, "keep_hierarchy")
+    expect_failure(design, args.technology, "keep_hierarchy")
     share0_bank["attributes"]["keep_hierarchy"] = original_keep
 
     original_fault_bit = top["ports"]["fault_o"]["bits"][0]
     top["ports"]["fault_o"]["bits"][0] = share0_bank["connections"][
         "lhs_data_o"
     ][0]
-    expect_failure(design, "c256_masked_core.fault_o")
+    expect_failure(design, args.technology, "c256_masked_core.fault_o")
     top["ports"]["fault_o"]["bits"][0] = original_fault_bit
 
-    final = audit_design(design)
+    final = audit_design(design, args.technology)
     if not final.ok:
         raise AssertionError(f"test mutations were not restored: {final.errors!r}")
 
     print(
-        "netlist separation tests: positive design and 4 fail-closed "
-        "mutations passed"
+        f"netlist separation tests ({args.technology}): positive design and "
+        "6 fail-closed mutations passed"
     )
     return 0
 

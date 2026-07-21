@@ -66,9 +66,11 @@ dual-bank wipe.
 
 The AND gadget is checked only in a stable, one-wire probing model with ideal
 independent input masks and fresh randomness. Named RTL banks and
-`keep_hierarchy` annotations are verified to survive generic-gate Yosys
-synthesis. A conservative taint audit finds no top-level cross-share primitive
-outside the retained gadget. The extracted combinational core transition and
+`keep_hierarchy` annotations are verified to survive both generic-gate and
+iCE40-primitive Yosys synthesis. A conservative taint audit finds no integration
+cross-share primitive outside the retained gadget, and a recursive closure
+check rejects unclassified cells anywhere in the reachable hierarchy. The
+extracted combinational core transition and
 public/pending state register, both combinational and registered masked-AND
 modules, each complete protected share bank, and the complete sequential masked
 core are proved functionally unchanged by generic synthesis through explicit
@@ -76,7 +78,8 @@ component and compositional checks. Functional equivalence and structural
 constraint anchors are not physical-separation evidence. The current profile
 therefore does not satisfy
 the mature design's glitch, transition, entropy-source, secure-provisioning,
-technology-mapped, placement/routing, or physical requirements.
+placed/routed, or physical requirements. The iCE40 mapping selects no concrete
+part and produces no bitstream.
 
 ## Claims discipline
 

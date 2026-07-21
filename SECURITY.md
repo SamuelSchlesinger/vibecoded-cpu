@@ -68,12 +68,13 @@ treated as side-channel resistant or suitable for protecting production keys.
   those independently proved boundaries. Six deliberate protected-state,
   bank-output, masked-data, response-valid, public-state, and core-output
   mutations are rejected by the same gate.
-- A generic-gate Yosys synthesis audit that requires exactly two retained
-  protected share-bank instances and one retained masked-AND boundary. Taint
-  propagation checks every mapped top-level primitive and rejects cross-share
-  mixing outside that boundary, wrong-bank writes, secret-tainted public/control
-  paths, or loss of hierarchy. Four deliberate netlist mutations confirm those
-  failures are detected.
+- Generic-gate and iCE40-primitive Yosys synthesis audits that require exactly
+  two retained protected share-bank instances, one retained masked-AND boundary,
+  the reviewed reachable module graph, and only classified mapped leaf cells.
+  Taint propagation checks every mapped integration primitive and rejects
+  cross-share mixing outside the gadget, wrong-bank writes, secret-tainted
+  public/control paths, or loss of hierarchy. Six deliberate mutations per
+  mapping profile confirm those failures are detected.
 
 ## Not yet established
 
@@ -95,8 +96,10 @@ treated as side-channel resistant or suitable for protecting production keys.
   functional, but its AND gadget has a source-level stable single-probe argument
   only; transition, glitch, multi-probe, technology-mapped, and physical leakage
   models remain unproved.
-- Technology-library mapping, separate floorplanning regions, placement/routing
-  constraints, clock-tree analysis, or post-route share-separation evidence.
+- ASIC standard-cell mapping or any placed/routed FPGA or ASIC implementation.
+  The iCE40 artifact closes every reachable module over reviewed FPGA
+  primitives, but selects no part and supplies no floorplan, placement/routing,
+  clock-tree, timing, bitstream, or post-route share-separation evidence.
 - Power, EM, timing, or fault-injection resistance on an FPGA or ASIC.
 - Physical data remanence guarantees. The current claim is a digital RTL
   overwrite schedule, not an analog erasure measurement.
