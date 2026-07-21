@@ -47,7 +47,11 @@ treated as side-channel resistant or suitable for protecting production keys.
 - Two named protected share-register banks with atomic paired writes, combined
   fail-closed integrity reporting, synchronized 32-cycle wipe, and a concrete
   campaign covering all 624 single-bit corruptions across either selected share
-  word.
+  word. Temporal induction additionally proves both bank controllers agree with
+  an independent wipe-state model on busy, done, write-enable, and write address.
+  An arbitrary-slot induction proves every data/check slot is zero at completion,
+  and an exhaustive combinational proof checks wipe priority and one-hot write
+  decoding. A secret-dependent premature-completion mutation is rejected.
 - A restricted masked execution profile for `nop`, `wxor`, `wand`, `wnot`,
   `wrol`, `wror`, and `halt`. Tests cover exact share writeback, recombination,
   entropy stalls, retirement timing, terminal faults, and automatic dual-bank

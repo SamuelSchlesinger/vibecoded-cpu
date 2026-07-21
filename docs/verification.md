@@ -45,6 +45,8 @@ C256 uses several intentionally different representations of the design:
   masked-core artifacts for mapped-hierarchy closure and share-domain isolation.
 - `tests/netlist_separation.py` injects six structural violations into each
   mapping profile and requires the netlist audit to reject each one.
+- `tests/masked_register_formal_mutation.py` requires the dual-bank formal gate
+  to reject secret-dependent premature wipe completion.
 - `tests/synth_equivalence.py` compares selected security-critical
   combinational and sequential RTL with fully synthesized generic-gate forms
   and requires deliberate mutations to fail.
@@ -96,24 +98,29 @@ cross-checked rather than generated from one implementation.
     pair atomically.
 18. Twelve-step base checks and successful temporal-induction proofs of the wipe
     controller at five- and eight-bit address widths.
-19. A six-global-step, two-address compositional data-memory proof covering
+19. Exhaustive wipe-priority and one-hot register-write assertions, plus
+    12-step base checks and successful temporal-induction proofs that an
+    arbitrary protected slot is zero by wipe completion and both masked-bank
+    controllers remain synchronized with a reference transition model. A
+    secret-dependent premature-completion mutation must fail.
+20. A six-global-step, two-address compositional data-memory proof covering
     reset, registered response timing, uninitialized reads, and store/load
     coherence under a declared integrity contract.
-20. A ten-global-step compositional ordinary-core proof of instruction
+21. A ten-global-step compositional ordinary-core proof of instruction
     retirement, terminal-state stability, illegal-instruction containment, and
     overflow containment.
-21. A 12-global-step compositional masked-core proof of entropy gating, linear
+22. A 12-global-step compositional masked-core proof of entropy gating, linear
     retirement, deferred AND retirement, illegal/counter faults, and terminal
     state stability.
-22. Direct Z3 proofs of opcode uniqueness, encoding injectivity, reserved-bit
+23. Direct Z3 proofs of opcode uniqueness, encoding injectivity, reserved-bit
     non-aliasing, and wide-add decomposition.
-23. RTL-to-synthesis equivalence for lane and wide integrity logic, register-bank
+24. RTL-to-synthesis equivalence for lane and wide integrity logic, register-bank
     selectors and write logic, the protected register, wipe controller, the
     complete bank by proved-module composition, the masked-AND network and
     wrapper, the masked-core transition and state register, and the complete
     sequential masked core by proved-module composition, plus six semantic
     mutation tests.
-24. Generic-gate and iCE40-primitive synthesis of the masked core followed by
+25. Generic-gate and iCE40-primitive synthesis of the masked core followed by
     complete reachable-hierarchy classification and two-domain taint propagation
     over every mapped integration primitive, plus six fail-closed mutations per
     profile.
@@ -156,9 +163,19 @@ evidence. Its two banks instantiate the same protected register file. The
 bank's selectors, write arbitration and integrity generation, integrity checks,
 atomic storage element, and wipe controller are each proved through synthesis;
 the wiring-only 32-entry wrapper is then proved compositionally across those
-retained boundaries. There is not yet a dedicated unbounded source-level
-theorem for synchronized dual-bank behavior, nor a physical theorem that the
-two named hierarchy instances occupy separated cells or routing resources.
+retained boundaries.
+
+The source-level wipe theorem is also compositional and unbounded. A wipe-only
+bank contract contains the concrete controller but abstracts unrelated operand
+data. Two instances inside the actual masked-register wrapper are proved by
+temporal induction to match an independent reference state on busy, done,
+write-enable, and write address. A separate harness combines the concrete wipe
+controller and protected storage element with the exhaustively checked write
+arbitration contract. It selects an arbitrary slot and inductively proves its
+data and check fields are zero when the sweep passes it and at completion. The
+arbitrary five-bit selection covers all 32 slots. This proves a digital
+overwrite schedule, not that the two named hierarchy instances occupy separated
+cells or routing resources and not analog remanence.
 
 The 12-step masked-core proof is also assume-guarantee.
 `formal/c256_masked_register_file_contract.sv` supplies arbitrary fault-free

@@ -19,6 +19,8 @@ The project now has two checked execution profiles:
   coordinated fault wiping;
 - a first-order Boolean-masked AND building block with a scoped stable-probe
   proof;
+- unbounded compositional proofs of dual-bank wipe synchronization, exhaustive
+  wipe-priority decoding, and zeroization of all 32 protected slots;
 - exhaustive RTL-to-generic-synthesis equivalence for integrity and protected
   state primitives, compositional equivalence for the complete protected
   register bank and complete sequential masked core, and equivalence for both

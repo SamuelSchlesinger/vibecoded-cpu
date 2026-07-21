@@ -95,6 +95,14 @@ module c256_masked_core (
         , .verify_share0_check_o(verify_share0_check_o)
         , .verify_share1_data_o(verify_share1_data_o)
         , .verify_share1_check_o(verify_share1_check_o)
+        , .verify_share0_wipe_busy_o()
+        , .verify_share0_wipe_done_o()
+        , .verify_share1_wipe_busy_o()
+        , .verify_share1_wipe_done_o()
+        , .verify_share0_wipe_write_o()
+        , .verify_share0_wipe_write_addr_o()
+        , .verify_share1_wipe_write_o()
+        , .verify_share1_wipe_write_addr_o()
 `endif
 `ifdef C256_FAULT_INJECTION
         , .verify_corrupt_valid_i(verify_corrupt_valid_i)

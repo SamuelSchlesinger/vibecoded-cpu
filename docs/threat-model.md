@@ -64,6 +64,12 @@ absence of entropy stalls acceptance without changing architectural state.
 Either selected share's integrity failure is terminal and starts the synchronized
 dual-bank wipe.
 
+The synchronized schedule is checked compositionally with temporal induction:
+both bank controllers must match a reference wipe state, write enable, and write
+address on every cycle. A separate arbitrary-slot induction establishes digital
+zeroization of all data/check slots at completion. These properties do not model
+analog remanence.
+
 The AND gadget is checked only in a stable, one-wire probing model with ideal
 independent input masks and fresh randomness. Named RTL banks and
 `keep_hierarchy` annotations are verified to survive both generic-gate and

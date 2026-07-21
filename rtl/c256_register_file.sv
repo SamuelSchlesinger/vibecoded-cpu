@@ -17,6 +17,8 @@ module c256_register_file (
     , input  logic [4:0]   verify_register_addr_i
     , output logic [255:0] verify_register_data_o
     , output logic [55:0]  verify_register_check_o
+    , output logic         verify_wipe_write_o
+    , output logic [4:0]   verify_wipe_write_addr_o
 `endif
 `ifdef C256_FAULT_INJECTION
     , input logic         verify_corrupt_valid_i
@@ -113,6 +115,9 @@ module c256_register_file (
     );
 
 `ifdef C256_VERIFICATION
+    assign verify_wipe_write_o = wipe_write;
+    assign verify_wipe_write_addr_o = wipe_write_addr;
+
     generate
         for (lane_index = 0; lane_index < 8;
              lane_index = lane_index + 1) begin : verify_lanes

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
@@ -111,6 +112,7 @@ class AuditResult:
     errors: list[str] = field(default_factory=list)
     mapped_cells: int = 0
     hierarchy_mapped_cells: int = 0
+    hierarchy_cell_types: dict[str, int] = field(default_factory=dict)
     mixed_cells: int = 0
     labeled_bits: int = 0
 
@@ -179,23 +181,25 @@ def _audit_mapped_hierarchy(
     invalid_interfaces: set[str] = set()
     unmapped: set[str] = set()
     recursive: set[str] = set()
-    counts: dict[str, int] = {}
+    counts: dict[str, Counter[str]] = {}
 
-    def count_module(module_name: str, stack: tuple[str, ...]) -> int:
+    def count_module(
+        module_name: str, stack: tuple[str, ...]
+    ) -> Counter[str]:
         if module_name in counts:
-            return counts[module_name]
+            return counts[module_name].copy()
         if module_name in stack:
             recursive.add(" -> ".join(stack + (module_name,)))
-            return 0
+            return Counter()
 
         module = modules.get(module_name, {})
-        count = 0
+        count: Counter[str] = Counter()
         for cell_name, cell in module.get("cells", {}).items():
             cell_type = cell.get("type")
             if cell_type == "$scopeinfo":
                 continue
             if _is_mapped_cell_type(cell_type, technology):
-                count += 1
+                count[cell_type] += 1
                 if not _has_complete_direction_metadata(cell):
                     invalid_interfaces.add(f"{module_name}.{cell_name}")
             elif isinstance(cell_type, str) and cell_type in modules:
@@ -203,10 +207,12 @@ def _audit_mapped_hierarchy(
                 count += count_module(cell_type, stack + (module_name,))
             else:
                 unmapped.add(f"{module_name}.{cell_name}:{cell_type}")
-        counts[module_name] = count
+        counts[module_name] = count.copy()
         return count
 
-    result.hierarchy_mapped_cells = count_module(TOP_MODULE, ())
+    hierarchy_counts = count_module(TOP_MODULE, ())
+    result.hierarchy_mapped_cells = sum(hierarchy_counts.values())
+    result.hierarchy_cell_types = dict(sorted(hierarchy_counts.items()))
     if recursive:
         result.errors.append(
             "recursive user-module hierarchy: " + ", ".join(sorted(recursive))
@@ -633,6 +639,12 @@ def main(argv: list[str] | None = None) -> int:
         f"{result.labeled_bits} share-tainted bits checked; "
         f"{result.mixed_cells} forbidden mixed cells"
     )
+    if args.technology == ICE40_TECHNOLOGY:
+        inventory = ", ".join(
+            f"{cell_type}={count}"
+            for cell_type, count in result.hierarchy_cell_types.items()
+        )
+        print(f"iCE40 hierarchy inventory: {inventory}")
     return 0
 
 

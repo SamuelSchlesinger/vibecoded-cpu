@@ -175,6 +175,15 @@ check above. Concrete dual-bank simulation injects every single-bit corruption
 across both 312-bit protected share words: 624 cases in total. It also checks the
 coordinated 32-cycle wipe.
 
+The dual-bank wipe control has a separate compositional source-level proof. Two
+independent concrete wipe controllers are compared with a reference transition
+model, including busy, done, write-enable, and current write address; temporal
+induction proves they remain synchronized. A second induction selects an
+arbitrary one of the 32 protected slots and proves its 256 data bits and 56 check
+bits are zero by wipe completion despite arbitrary prior writes. Exhaustive
+write-arbitration assertions establish wipe priority and one-hot slot selection.
+This is a digital overwrite theorem, not a physical remanence claim.
+
 The 12-global-step masked-core proof is compositional. Its register-file contract
 supplies arbitrary fault-free operands and does not model write/read coherence.
 Its AND contract preserves acceptance, registered response, holding, and wipe

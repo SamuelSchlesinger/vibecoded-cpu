@@ -27,8 +27,11 @@ Every reachable leaf cell must be one of the explicitly reviewed primitives:
 
 The current artifact contains 10,522 mapped integration primitives: 10,391
 LUTs, 59 carry cells, and 72 flip-flops. Recursively expanding the retained
-module instances gives 62,556 primitive instances. The audit labels 12,288
-integration bits and finds no forbidden mixed primitive.
+module instances gives 62,556 primitive instances: 41,924 `SB_LUT4`, 65
+`SB_CARRY`, 20,560 `SB_DFFER`, and 7 `SB_DFFR`. The audit labels 12,288
+integration bits and finds no forbidden mixed primitive. A candidate device
+must accommodate at least those fully expanded resources before routing and
+timing overhead are considered.
 
 The primitive count is not a device-fit result. No iCE40 part, package, clock,
 pinout, or utilization limit is selected, and no place-and-route or bitstream

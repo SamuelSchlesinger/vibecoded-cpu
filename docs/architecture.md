@@ -160,10 +160,13 @@ proved exhaustively in separate harnesses. The top-level sequential harness then
 uses explicit contracts that leave data values symbolic while retaining the
 proved control guarantees. Protected-register storage and both five- and
 eight-bit wipe-controller instances are proved separately by base checking and
-temporal induction. A reduced-depth sequential data-memory proof uses a declared
-integrity contract; the concrete integrity logic is proved independently. This
-keeps assumptions visible and avoids expanding the same 256-bit parity and ALU
-networks at every bounded time step.
+temporal induction. The masked register composition also has an inductive
+dual-controller synchronization proof, while an arbitrary-slot induction and
+exhaustive write-arbitration proof establish digital zeroization for every one
+of the 32 data/check slots. A reduced-depth sequential data-memory proof uses a
+declared integrity contract; the concrete integrity logic is proved
+independently. This keeps assumptions visible and avoids expanding the same
+256-bit parity and ALU networks at every bounded time step.
 
 Instruction encodings may be shared as data, but executable semantics are not
 generated into both Rust and RTL from a single implementation. This reduces

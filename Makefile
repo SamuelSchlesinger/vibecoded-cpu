@@ -15,6 +15,16 @@ MACHINE_RTL := $(CORE_RTL) rtl/c256_program_memory.sv \
 	rtl/c256_data_memory.sv rtl/c256_machine.sv
 MASKED_AND_RTL := rtl/c256_masked_and_comb.sv rtl/c256_masked_and.sv
 MASKED_REGISTER_RTL := $(REGISTER_RTL) rtl/c256_masked_register_file.sv
+MASKED_REGISTER_CONTROL_FORMAL_RTL := rtl/c256_wipe_control.sv \
+	formal/c256_register_file_wipe_contract.sv \
+	rtl/c256_masked_register_file.sv \
+	formal/c256_masked_register_file_formal.sv
+REGISTER_SLOT_FORMAL_RTL := rtl/c256_wipe_control.sv \
+	rtl/c256_protected_register.sv formal/c256_register_file_slot_formal.sv
+REGISTER_WRITE_FORMAL_RTL := rtl/c256_integrity.sv \
+	rtl/c256_wide_integrity_encode.sv \
+	rtl/c256_register_file_write_logic.sv \
+	formal/c256_register_file_write_logic_formal.sv
 MASKED_CORE_RTL := $(MASKED_REGISTER_RTL) rtl/c256_decode.sv \
 	rtl/c256_control.sv rtl/c256_masked_decode.sv rtl/c256_masked_exec.sv \
 	$(MASKED_AND_RTL) rtl/c256_masked_core_step.sv \
@@ -138,6 +148,15 @@ formal: $(BUILD_DIR)/c256_exec.smt2
 	yosys -q -p 'read_verilog -formal -sv rtl/c256_protected_register.sv formal/c256_protected_register_formal.sv; prep -top c256_protected_register_formal; async2sync; clk2fflogic; opt_clean; write_smt2 -wires $(BUILD_DIR)/c256_protected_register.smt2'
 	yosys-smtbmc -s z3 -t 12 --presat $(BUILD_DIR)/c256_protected_register.smt2
 	yosys-smtbmc -s z3 -i -t 4 --presat $(BUILD_DIR)/c256_protected_register.smt2
+	yosys -q -p 'read_verilog -formal -sv $(REGISTER_WRITE_FORMAL_RTL); prep -top c256_register_file_write_logic_formal; write_smt2 -wires $(BUILD_DIR)/c256_register_file_write_logic.smt2'
+	yosys-smtbmc -s z3 -t 1 $(BUILD_DIR)/c256_register_file_write_logic.smt2
+	yosys -q -p 'read_verilog -formal -sv $(REGISTER_SLOT_FORMAL_RTL); prep -top c256_register_file_slot_formal; async2sync; clk2fflogic; opt_clean; write_smt2 -wires $(BUILD_DIR)/c256_register_file_slot.smt2'
+	yosys-smtbmc -s z3 -t 12 --presat $(BUILD_DIR)/c256_register_file_slot.smt2
+	yosys-smtbmc -s z3 -i -t 4 --presat $(BUILD_DIR)/c256_register_file_slot.smt2
+	yosys -q -p 'read_verilog -formal -DC256_VERIFICATION -sv $(MASKED_REGISTER_CONTROL_FORMAL_RTL); prep -top c256_masked_register_file_formal; async2sync; clk2fflogic; opt_clean; write_smt2 -wires $(BUILD_DIR)/c256_masked_register_file.smt2'
+	yosys-smtbmc -s z3 -t 12 --presat $(BUILD_DIR)/c256_masked_register_file.smt2
+	yosys-smtbmc -s z3 -i -t 4 --presat $(BUILD_DIR)/c256_masked_register_file.smt2
+	python3 tests/masked_register_formal_mutation.py
 	yosys -q -p 'read_verilog -formal -sv formal/c256_wide_integrity_contract.sv rtl/c256_wipe_control.sv rtl/c256_data_memory.sv formal/c256_data_memory_formal.sv; prep -top c256_data_memory_formal; async2sync; clk2fflogic; opt_clean; write_smt2 -wires $(BUILD_DIR)/c256_data_memory.smt2'
 	yosys-smtbmc -s z3 -t 6 --presat $(BUILD_DIR)/c256_data_memory.smt2
 	yosys -q -p 'read_verilog -formal -sv formal/c256_exec_contract.sv rtl/c256_decode.sv rtl/c256_control.sv formal/c256_register_file_contract.sv rtl/c256_core.sv formal/c256_core_formal.sv; prep -top c256_core_formal; async2sync; clk2fflogic; opt_clean; write_smt2 -wires $(BUILD_DIR)/c256_core.smt2'

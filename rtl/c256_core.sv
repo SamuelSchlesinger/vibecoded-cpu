@@ -133,6 +133,8 @@ module c256_core (
         , .verify_register_addr_i(verify_register_addr_i)
         , .verify_register_data_o(verify_register_data_o)
         , .verify_register_check_o(verify_register_check_o)
+        , .verify_wipe_write_o()
+        , .verify_wipe_write_addr_o()
 `endif
 `ifdef C256_FAULT_INJECTION
         , .verify_corrupt_valid_i(verify_corrupt_valid_i)
