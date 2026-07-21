@@ -122,6 +122,12 @@ common-mode validation failures.
 
 ## Hardening direction
 
+The first masked building block is a standalone, registered Boolean-masked AND
+that consumes one fresh 256-bit random word per accepted operation. Its exact
+functional and handshake contracts and a source-level stable single-probe model
+are checked, but it is not connected to the ISA or state banks. See
+[`masking.md`](masking.md) for the assumptions and non-claims.
+
 The masked domain will expose logical masked registers whose shares reside in
 separate physical banks. Linear operations act independently on each bank;
 nonlinear operations must be explicit, individually verified gadgets with

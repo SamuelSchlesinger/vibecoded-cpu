@@ -14,6 +14,8 @@ The project is currently in its first vertical slice. The checked surface is:
 - fixed-latency program fetches and `wld`/`wst` data-memory operations;
 - a coordinated 256-cycle register, flag, and data-memory wipe invoked
   explicitly or on terminal fault;
+- a standalone first-order masked-AND building block with explicit fresh-random
+  handshake and a scoped stable-probe proof;
 - randomized differential tests through Verilator; and
 - compositional formal RTL properties discharged by Yosys SMTBMC and Z3.
 
@@ -48,5 +50,5 @@ cargo run --quiet --bin c256 -- disasm /tmp/c256-smoke.hex
 ```
 
 The [architecture](docs/architecture.md), [threat model](docs/threat-model.md),
-[instruction set](docs/isa.md), and [verification boundary](docs/verification.md)
-are documented under `docs/`.
+[instruction set](docs/isa.md), [masking model](docs/masking.md), and
+[verification boundary](docs/verification.md) are documented under `docs/`.

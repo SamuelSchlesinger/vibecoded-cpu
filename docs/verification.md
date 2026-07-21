@@ -18,6 +18,8 @@ C256 uses several intentionally different representations of the design:
 - `rtl/c256_data_memory.sv` is the protected, registered data store.
 - `rtl/c256_machine.sv` composes the loader, memories, core, and wipe completion
   tree.
+- `rtl/c256_masked_and_comb.sv` and `rtl/c256_masked_and.sv` implement the
+  standalone masked nonlinear gadget and its registered entropy handshake.
 - `tests/differential.py` uses Python integers as an independent ALU oracle.
 - `tests/core_differential.py` independently models instruction sequencing and
   terminal faults.
@@ -28,6 +30,8 @@ C256 uses several intentionally different representations of the design:
   and whole-machine wipe completion.
 - `formal/*.sv` contains RTL assertions translated by Yosys and proved by Z3.
 - `formal/prove_isa.py` proves encoding structure directly with Z3 bit-vectors.
+- `formal/prove_masked_and_probing.py` checks the gadget's scoped one-bit stable
+  single-probe distributions.
 
 Sharing an encoding assignment does not make two executable models independent.
 The Rust, Python, and SystemVerilog semantics are therefore handwritten and
@@ -53,24 +57,28 @@ cross-checked rather than generated from one implementation.
 9. Machine tests for `wld`/`wst` timing and round trips, uninitialized loads, all
    312 single-bit corruptions of one exercised data word, and coordinated
    256-cycle wipe completion.
-10. Exhaustive SMT proofs of all execution-unit opcode outputs and canonical
+10. 4,096 masked-AND vectors covering exact shares, recombination, entropy
+    backpressure, fixed latency, throughput, output holding, and wipe clearing;
+    exhaustive 256-bit RTL recombination assertions; and exhaustive
+    distribution checks for 13 stable one-bit probes.
+11. Exhaustive SMT proofs of all execution-unit opcode outputs and canonical
     decoding for every 32-bit instruction word.
-11. Exhaustive SMT proof of the control next-state relation, including deferred
+12. Exhaustive SMT proof of the control next-state relation, including deferred
     memory issue, terminal states, integrity faults, and counter overflow.
-12. Exhaustive RTL and direct-Z3 proofs that every one-, two-, or three-bit
+13. Exhaustive RTL and direct-Z3 proofs that every one-, two-, or three-bit
     corruption in a 39-bit integrity lane has nonzero syndrome.
-13. A twelve-step base check and successful temporal-induction proof that a
+14. A twelve-step base check and successful temporal-induction proof that a
     protected register resets coherently and updates or holds its data/check
     pair atomically.
-14. Twelve-step base checks and successful temporal-induction proofs of the wipe
+15. Twelve-step base checks and successful temporal-induction proofs of the wipe
     controller at five- and eight-bit address widths.
-15. A six-global-step, two-address compositional data-memory proof covering
+16. A six-global-step, two-address compositional data-memory proof covering
     reset, registered response timing, uninitialized reads, and store/load
     coherence under a declared integrity contract.
-16. A ten-global-step compositional core proof of ordinary-instruction
+17. A ten-global-step compositional core proof of ordinary-instruction
     retirement, terminal-state stability, illegal-instruction containment, and
     overflow containment.
-17. Direct Z3 proofs of opcode uniqueness, encoding injectivity, reserved-bit
+18. Direct Z3 proofs of opcode uniqueness, encoding injectivity, reserved-bit
     non-aliasing, and wide-add decomposition.
 
 ## Proof boundary
@@ -97,6 +105,14 @@ full-depth equivalence or an unbounded theorem. Concrete 256-word behavior and
 single-bit fault handling are exercised by Verilator. Program-memory sequencing
 currently has simulation and integrity-code evidence but no dedicated formal
 trace harness.
+
+The masked-AND combinational correctness proof is exhaustive over all 256-bit
+share and random inputs. Its eight-step sequential proof checks request/random
+pairing, exact one-cycle response behavior, holding, and wipe clearing. The
+separate distribution checker enumerates every mask/random assignment for one
+bit and every unmasked input pair. It proves only stable single-wire
+source-network independence under ideal fresh independent randomness; it is not
+a glitch, transition, netlist, multi-probe, or physical leakage theorem.
 
 The complete top-level core is not proved unbounded. Its ten-step proof is
 assume-guarantee: `formal/c256_exec_contract.sv` keeps 256-bit results symbolic

@@ -44,6 +44,10 @@ treated as side-channel resistant or suitable for protecting production keys.
 - Base and temporal-induction proofs of the wipe-controller transition relation,
   at both five- and eight-bit address widths, plus simulations of explicit and
   automatic wipe completion.
+- A standalone first-order Boolean-masked AND primitive with one registered
+  cycle of latency, an explicit 256-fresh-bit valid/ready contract, wipe
+  clearing, exhaustive RTL recombination assertions, 4,096 concrete vectors,
+  and exhaustive one-bit distribution checks for 13 named stable wires.
 
 ## Not yet established
 
@@ -57,7 +61,10 @@ treated as side-channel resistant or suitable for protecting production keys.
   corrupted register that is overwritten before use need not raise a fault.
 - Detection of four or more register-word corruptions, correction of any
   corruption, or resistance to faults that cancel before an integrity check.
-- Masked execution or a proof in a probing, transition, or glitch leakage model.
+- End-to-end masked ISA, register, memory, key, or entropy execution. The
+  standalone AND gadget has a source-level stable single-probe argument only;
+  transition, glitch, multi-probe, netlist, and physical leakage models remain
+  unproved.
 - Post-synthesis share separation or placement-and-routing constraints.
 - Power, EM, timing, or fault-injection resistance on an FPGA or ASIC.
 - Physical data remanence guarantees. The current claim is a digital RTL

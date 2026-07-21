@@ -51,6 +51,11 @@ errors enter the same terminal fault/wipe lifecycle. Verification and
 fault-injection ports exist only behind build-time test defines; a production
 lifecycle and debug-lock implementation do not yet exist.
 
+The standalone masked-AND primitive is checked only in a stable, one-wire
+probing model with ideal independent input masks and fresh randomness. It is not
+yet on an architectural execution path and does not satisfy the mature design's
+glitch, transition, entropy-source, or physical-separation requirements.
+
 ## Claims discipline
 
 A proof is always scoped to its explicit model. RTL functional equivalence does
