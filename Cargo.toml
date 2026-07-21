@@ -1,0 +1,19 @@
+[package]
+name = "c256"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+description = "Executable model and tools for the C256 cryptographic register machine"
+
+[lib]
+name = "c256"
+path = "src/lib.rs"
+
+[[bin]]
+name = "c256"
+path = "src/main.rs"
+
+[profile.release]
+overflow-checks = true
+lto = "thin"

@@ -1,0 +1,7 @@
+# Revision-zero smoke program.
+wli w1, 0x11
+wli w2, 0x22
+wxor w3, w1, w2
+wadd w4, w1, w2
+wror w5, w4, 1
+halt
