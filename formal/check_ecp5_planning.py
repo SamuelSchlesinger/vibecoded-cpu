@@ -11,6 +11,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from formal.check_netlist_separation import (
+    BOARD_TOP_MODULE,
     CORE_TOP_MODULE,
     ECP5_TECHNOLOGY,
     TOP_MODULES,
@@ -24,6 +25,7 @@ from formal.check_netlist_separation import (
 ECP5_85_LUT4_CAPACITY = 84_000
 ECP5_85_REGISTER_CAPACITY = 84_000
 ECP5_85_MAX_IO = 365
+BOARD_TRANSPORT_PORT_BITS = 50
 PLANNING_PERCENT = 70
 LUT4_LIMIT = ECP5_85_LUT4_CAPACITY * PLANNING_PERCENT // 100
 REGISTER_LIMIT = ECP5_85_REGISTER_CAPACITY * PLANNING_PERCENT // 100
@@ -46,6 +48,11 @@ def budget_errors(cell_types: dict[str, int]) -> list[str]:
 
 
 def interface_errors(port_bits: int, top_module: str) -> list[str]:
+    if top_module == BOARD_TOP_MODULE and port_bits != BOARD_TRANSPORT_PORT_BITS:
+        return [
+            f"{top_module} physical boundary changed: "
+            f"{port_bits} != {BOARD_TRANSPORT_PORT_BITS} port bits"
+        ]
     if top_module != CORE_TOP_MODULE and port_bits > ECP5_85_MAX_IO:
         return [
             f"{top_module} package I/O budget exceeded: "
@@ -120,6 +127,12 @@ def main(argv: list[str] | None = None) -> int:
             "ecp5 interface: "
             f"{port_bits} raw port bits exceed {ECP5_85_MAX_IO} package I/O; "
             "a narrow FPGA shell is required"
+        )
+    elif args.top == BOARD_TOP_MODULE:
+        print(
+            f"ecp5 interface ({args.top}): "
+            f"exact {port_bits}-bit physical boundary; "
+            "48 exposed GPIO plus onboard clock/reset"
         )
     else:
         print(

@@ -85,10 +85,10 @@ handshake and status behavior. A retained-data mutation must fail.
 Generic-synthesis equivalence checks the byte assembler, shell control, shell
 state, and complete shell composition; four shell-specific mutations must fail.
 The ECP5 shell artifact contains 14,887 mapped integration cells and 66,521
-hierarchy-expanded primitive cells. Its audit labels 14,391 share-tainted bits
-and finds zero forbidden mixed cells. The current inventory is 45,048 `LUT4`,
+hierarchy-expanded primitive cells. Its audit labels 15,361 sensitive-domain
+bits and finds zero forbidden mixed cells. The current inventory is 45,048 `LUT4`,
 21,360 `TRELLIS_FF`, and 113 `CCU2C`, with 142 of the planning gate's 365
-package-I/O limit used.
+package-I/O limit used. Seven structural audit mutations must fail.
 
-These results are pre-route. They do not select a part, package, board, pinout,
-clock, floorplan, placement, routing, or bitstream.
+These results are pre-route. They do not establish a board pinout, floorplan,
+placement, routing, timing result, or bitstream.

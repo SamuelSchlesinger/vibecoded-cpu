@@ -35,9 +35,10 @@ The experimental RTL has a larger laboratory surface. In particular, the masked
 core exposes both shares on `provision_*`, an external entropy valid/ready
 handshake, verification-only register readback when enabled, and wipe status.
 The FPGA shell narrows provisioning and entropy to distinct eight-bit lanes,
-but both shares are still supplied at its boundary. Those interfaces are useful
-for bring-up and testing but do not satisfy the intended production observation
-boundary.
+and the 50-bit board transport byte-frames the remaining public instruction,
+lifecycle, status, and counter traffic. Both shares and all entropy are still
+supplied at these boundaries. Those interfaces are useful for bring-up and
+testing but do not satisfy the intended production observation boundary.
 
 ## Required invariants
 
@@ -75,8 +76,8 @@ analog remanence.
 The AND gadget is checked only in a stable, one-wire probing model with ideal
 independent input masks and fresh randomness. Named RTL banks and
 `keep_hierarchy` annotations are verified to survive generic-gate, iCE40, and
-ECP5 Yosys synthesis. A conservative taint audit finds no integration
-cross-share primitive outside the retained gadget, and a recursive closure
+ECP5 Yosys synthesis. A conservative three-domain taint audit finds no
+integration share/entropy mixing outside the retained gadget, and a recursive closure
 check rejects unclassified cells anywhere in the reachable hierarchy. The
 extracted combinational core transition and
 public/pending state register, both combinational and registered masked-AND
@@ -87,9 +88,10 @@ constraint anchors are not physical-separation evidence. The current profile
 therefore does not satisfy
 the mature design's glitch, transition, entropy-source, secure-provisioning,
 placed/routed, or physical requirements. Neither FPGA mapping produces a
-placed/routed bitstream. The 142-bit ECP5 shell passes a pre-board package-I/O
-planning bound, but no part, package, board, pinout, floorplan, or routing
-constraint has been selected.
+placed/routed bitstream. The exact 50-bit ECP5 board transport passes pre-route
+logic and interface planning for the selected ULX3S-85F reference target, but no
+LPF pin assignment, floorplan, placement, routing, timing result, or bitstream
+exists.
 
 ## Claims discipline
 

@@ -36,6 +36,13 @@ applicable. Separate lanes preserve logical taint domains and reduce package
 I/O; they do not hide either share from the external host or prove physical
 separation. See [`fpga-shell.md`](fpga-shell.md).
 
+`c256_masked_board_transport` adds byte-framed public command/response lanes
+without merging the paired-share or entropy lanes. Its production interface is
+exactly 50 bits and exposes no secret readback. The public parser is fail-closed
+on malformed commands and addresses, but it remains a laboratory interface:
+the external host still supplies both shares and all randomness. See
+[`board-transport.md`](board-transport.md).
+
 ## Boolean sharing and nonlinear gadget
 
 An unmasked value `a` is represented as two shares with
@@ -119,15 +126,21 @@ Asynchronous-reset normalization plus temporal induction covers the protected
 register, public/pending core state, and the registered gadget's acceptance,
 wipe, response-valid, and held-result state. Companion negative tests alter
 synthesized protected state, a bank output, result-share data, response
-validity, public state, a complete-core output, byte-buffer state, shell control
-and state, and a complete-shell output and require `equiv_status` to reject all
-ten.
+validity, public state, a complete-core output, byte/parser-buffer state,
+shell/transport control and state, and complete shell/board outputs and require
+`equiv_status` to reject all thirteen.
 
 The same gate separately proves `c256_byte_assembler`,
 `c256_masked_fpga_shell_control`, and `c256_masked_fpga_shell_state`, then proves
 the complete shell composition while retaining the already proved core and
 shell components. This checks functional preservation of the narrow protocol
 through synthesis, not its physical leakage behavior.
+
+The gate also proves `c256_board_transport_control` and
+`c256_board_transport_state`, then proves the complete board composition while
+retaining the already proved shell and transport components. This adds
+functional preservation of command parsing, responses, status snapshots, and
+the final 50-bit wiring boundary.
 
 This is functional equivalence, not leakage equivalence. Synthesis may still
 replace a secure-looking source expression with a functionally identical but
@@ -144,34 +157,42 @@ one-bit cells, reviewed iCE40 LUT/carry/flip-flop primitives, or reviewed ECP5
 LUT4/carry/flip-flop primitives. Every profile requires the complete reachable
 module hierarchy to terminate in classified cells.
 
-`formal/check_netlist_separation.py` then performs a conservative two-domain
+`formal/check_netlist_separation.py` then performs a conservative three-domain
 taint propagation:
 
 - provisioning inputs and each bank's data outputs seed their corresponding
   share domain;
+- the external randomness input seeds a separate entropy domain;
 - each bank write-data input must carry exactly its own domain, while its
   address, enable, clock, reset, and wipe controls must be untainted;
 - all four gadget share inputs must reach the correctly labeled port, all gadget
-  control/entropy inputs must be untainted, and the registered gadget outputs
-  are treated as freshly reviewed share-zero/share-one values;
-- no other mapped primitive may combine both domains; and
-- no top-level public output may depend on either share.
+  controls must be untainted, the randomness input must carry exactly the
+  entropy domain, and the registered gadget outputs are treated as freshly
+  reviewed share-zero/share-one values;
+- no other mapped primitive may combine sensitive domains; and
+- no top-level public output may depend on a share or entropy.
 
 The current generic artifact checks 14,711 mapped integration cells, 125,063
-instance-expanded cells, and 16,278 share-tainted bits. The iCE40 artifact
+instance-expanded cells, and 16,534 sensitive-domain bits. The iCE40 artifact
 checks 10,522 mapped integration primitives, 62,556 instance-expanded
-primitives, and 12,288 share-tainted bits. The ECP5 artifact checks 11,441
-mapped integration primitives, 63,075 instance-expanded primitives, and 12,958
-share-tainted bits. All find zero forbidden mixed cells. Their companion
+primitives, and 12,544 sensitive-domain bits. The ECP5 artifact checks 11,441
+mapped integration primitives, 63,075 instance-expanded primitives, and 13,214
+sensitive-domain bits. All find zero forbidden mixed cells. Their companion
 mutation tests reject a mixed cell, unclassified cells at the top and within the
-retained gadget, a cross-bank write, a removed hierarchy attribute, and a share
-wired to a public output.
+retained gadget, a cross-bank write, a removed hierarchy attribute, and separate
+share/entropy leaks to a public output.
 
 `make ecp5-shell` applies the same audit to the package-feasible integration
 top. Its current artifact checks 14,887 mapped integration cells, 66,521
-instance-expanded primitives, and 14,391 share-tainted bits, with zero forbidden
-mixed cells. The shell inventory is 45,048 `LUT4`, 21,360 `TRELLIS_FF`, and 113
-`CCU2C`; its interface contains 142 port bits.
+instance-expanded primitives, and 15,361 sensitive-domain bits, with zero
+forbidden mixed cells. The shell inventory is 45,048 `LUT4`, 21,360
+`TRELLIS_FF`, and 113 `CCU2C`; its interface contains 142 port bits.
+
+`make ecp5-board` applies the audit to the exact 50-bit board top. It checks
+14,247 mapped integration cells, 65,881 instance-expanded primitives, and
+14,504 sensitive-domain bits, with zero forbidden mixing. Its inventory is
+44,310 `LUT4`, 21,441 `TRELLIS_FF`, and 130 `CCU2C`. Each mapped profile/top
+rejects seven structural mutations.
 
 These are structural results for the Yosys netlists, not evidence of physical
 separation. The retained banks and gadget are intentional trust boundaries:
@@ -187,10 +208,12 @@ equivalence flow. Neither check establishes glitch resistance, physical
 technology-cell behavior, floorplanning, routing distance, coupling, power, or
 EM leakage.
 
-No FPGA result is a device-fit or bitstream claim: no complete part/package,
-clock, pinout, placement, or routing configuration is selected. The raw ECP5
-core's 883-bit laboratory interface remains ineligible as a device top; the
-narrow shell passes only the pre-board 365-I/O planning bound. See
+No FPGA result is a device-fit or bitstream claim. ULX3S-85F,
+`LFE5U-85F-6BG381C`, its 25 MHz clock, and the 50-bit logical boundary are the
+reference target, but no LPF pin assignment, placement, routing, or timing
+result exists. The raw ECP5 core's 883-bit laboratory interface remains
+ineligible as a device top; the board top passes only pre-route logic/interface
+planning. See
 [`technology.md`](technology.md) for the exact mapping boundary.
 
 ## Verification boundary

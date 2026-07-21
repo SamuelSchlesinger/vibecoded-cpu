@@ -8,21 +8,24 @@ The reference development target is the open-hardware
 flow. This is a reproducible engineering baseline, not a requirement to buy a
 particular board and not a production target.
 
-The 85F density is required by the current pre-route shell inventory of 45,048
-LUT4s; smaller 25F and 45F variants are not credible targets. The result still
-has no packing, routing, timing, or region-constrained fit evidence on the 85F.
+The 85F density is required by the current pre-route board-top inventory of
+44,310 LUT4s; smaller 25F and 45F variants are not credible targets. The result
+still has no packing, routing, timing, or region-constrained fit evidence on the
+85F.
 
 The board exposes 56 GPIO pins. The current 142-bit masked FPGA shell is legal
 against the package-level planning bound but cannot be connected directly to
 those headers. The alternative open-hardware OrangeCrab exposes only 20 header
-I/O and would require an even narrower or fully serial transport. ULX3S is the
-better first reference because it leaves enough pins to preserve distinct
-parallel share and entropy lanes.
+I/O and would require an even narrower or fully serial transport. The current
+board top uses 48 exposed GPIO plus the onboard clock and reset, leaving eight
+of the ULX3S header pins unassigned. ULX3S is the better first reference because
+it preserves distinct parallel share and entropy lanes.
 
-## Next RTL boundary
+## Implemented RTL boundary
 
-The next module will wrap `c256_masked_fpga_shell` with a byte-oriented public
-command/response transport while leaving secret-bearing lanes distinct:
+`c256_masked_board_transport` wraps `c256_masked_fpga_shell` with a
+byte-oriented public command/response transport while leaving sensitive lanes
+distinct:
 
 | Signal group | Port bits | Intended contents |
 |---|---:|---|
@@ -39,27 +42,35 @@ on their respective eight-bit lanes, and entropy must remain on its own lane.
 The transport must not add secret readback or verification ports to the
 production interface.
 
-The command protocol must provide framed 32-bit instruction submission,
+The command protocol provides framed 32-bit instruction submission,
 provision-start address submission, provisioning abort, secure wipe, and
-snapshotted public status/counter reads. It must backpressure requests until the
-inner operation is accepted, retain pulse-like retirement/wipe events until the
-host reads them, and treat malformed commands or payloads as a fail-closed
-transport fault followed by wipe.
+snapshotted public status/counter reads. It backpressures requests until the
+inner operation is accepted, retains pulse-like retirement/wipe events until the
+host reads them, and treats malformed commands or payloads as a fail-closed
+transport fault followed by wipe. The exact byte protocol and lifecycle limits
+are documented in [`board-transport.md`](board-transport.md).
 
-Before it becomes a board top, this boundary needs:
+The logical board gate now has:
 
-- concrete randomized protocol simulation;
+- concrete protocol simulation through the exact 50-bit production interface;
 - temporal proofs of frame parsing, response stability, and zeroization;
 - synthesis equivalence for parser control, state, and final composition;
-- fail-closed command, state, and secret-to-public mutation tests; and
-- an ECP5 netlist audit proving that the three secret-bearing lanes retain their
-  declared domains and no secret reaches the public response lane.
+- fail-closed command, state, entropy, and sensitive-to-public mutation tests;
+  and
+- an ECP5 netlist audit tracing three sensitive domains and finding no forbidden
+  mixing or public response leak.
+
+The mapped board artifact has 44,310 `LUT4`, 21,441 `TRELLIS_FF`, and 130
+`CCU2C` cells. Its interface is exactly 50 bits. These are synthesis and
+planning results, not a routed-device result.
 
 ## Ordered physical gates
 
-1. **Board transport:** implement and prove the 50-bit boundary above.
-2. **Unconstrained fit:** install Project Trellis, `nextpnr-ecp5`, and
-   `ecppack`; select `LFE5U-85F-6BG381C`; place and route at 25 MHz with a
+1. **Board transport — complete at RTL/pre-route:** the 50-bit boundary,
+   simulation, formal parser/state proof, synthesis equivalence, ECP5 structural
+   audit, and planning mutations pass.
+2. **Unconstrained fit — next:** install Project Trellis, `nextpnr-ecp5`, and
+   `ecppack`; target `LFE5U-85F-6BG381C`; place and route at 25 MHz with a
    complete LPF pin assignment.
 3. **Timing baseline:** require timing closure and archive utilization,
    critical-path, clock, placement, and routing reports with exact tool

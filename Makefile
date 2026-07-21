@@ -1,4 +1,4 @@
-.PHONY: test rust-test rust-lint rtl-test formal z3 equivalence netlist ice40 ecp5 ecp5-shell lint clean
+.PHONY: test rust-test rust-lint rtl-test formal z3 equivalence netlist ice40 ecp5 ecp5-shell ecp5-board lint clean
 
 BUILD_DIR := build
 
@@ -33,6 +33,10 @@ MASKED_SHELL_RTL := $(MASKED_CORE_RTL) rtl/c256_byte_assembler.sv \
 	rtl/c256_masked_fpga_shell_control.sv \
 	rtl/c256_masked_fpga_shell_state.sv \
 	rtl/c256_masked_fpga_shell.sv
+MASKED_BOARD_RTL := $(MASKED_SHELL_RTL) \
+	rtl/c256_board_transport_control.sv \
+	rtl/c256_board_transport_state.sv \
+	rtl/c256_masked_board_transport.sv
 
 VERILATOR_BUILD_FLAGS := --cc --exe --build \
 	-CFLAGS -Wno-unknown-warning-option
@@ -53,12 +57,15 @@ MASKED_CORE_OBJ_DIR := $(BUILD_DIR)/masked_core_obj_dir
 MASKED_CORE_SIM := $(MASKED_CORE_OBJ_DIR)/Vc256_masked_core
 MASKED_SHELL_OBJ_DIR := $(BUILD_DIR)/masked_shell_obj_dir
 MASKED_SHELL_SIM := $(MASKED_SHELL_OBJ_DIR)/Vc256_masked_fpga_shell
+MASKED_BOARD_OBJ_DIR := $(BUILD_DIR)/masked_board_obj_dir
+MASKED_BOARD_SIM := $(MASKED_BOARD_OBJ_DIR)/Vc256_masked_board_transport
 MASKED_CORE_NETLIST := $(BUILD_DIR)/c256_masked_core_netlist.json
 MASKED_CORE_ICE40_NETLIST := $(BUILD_DIR)/c256_masked_core_ice40_netlist.json
 MASKED_CORE_ECP5_NETLIST := $(BUILD_DIR)/c256_masked_core_ecp5_netlist.json
 MASKED_SHELL_ECP5_NETLIST := $(BUILD_DIR)/c256_masked_fpga_shell_ecp5_netlist.json
+MASKED_BOARD_ECP5_NETLIST := $(BUILD_DIR)/c256_masked_board_transport_ecp5_netlist.json
 
-test: rust-lint rust-test lint rtl-test formal z3 equivalence netlist ice40 ecp5 ecp5-shell
+test: rust-lint rust-test lint rtl-test formal z3 equivalence netlist ice40 ecp5 ecp5-shell ecp5-board
 
 rust-lint:
 	cargo fmt -- --check
@@ -79,6 +86,8 @@ lint:
 		$(MASKED_CORE_RTL)
 	verilator --lint-only --Wall --Wno-fatal --top-module c256_masked_fpga_shell \
 		$(MASKED_SHELL_RTL)
+	verilator --lint-only --Wall --Wno-fatal --top-module c256_masked_board_transport \
+		$(MASKED_BOARD_RTL)
 
 $(RTL_SIM): rtl/c256_exec.sv sim/c256_exec_main.cpp Makefile
 	mkdir -p $(BUILD_DIR)
@@ -123,8 +132,16 @@ $(MASKED_SHELL_SIM): $(MASKED_SHELL_RTL) \
 		--top-module c256_masked_fpga_shell $(VERIFICATION_DEFINES) \
 		$(MASKED_SHELL_RTL) sim/c256_masked_fpga_shell_main.cpp
 
+$(MASKED_BOARD_SIM): $(MASKED_BOARD_RTL) \
+		sim/c256_masked_board_transport_main.cpp Makefile
+	mkdir -p $(BUILD_DIR)
+	verilator $(VERILATOR_BUILD_FLAGS) --Mdir $(MASKED_BOARD_OBJ_DIR) \
+		--top-module c256_masked_board_transport $(VERIFICATION_DEFINES) \
+		$(MASKED_BOARD_RTL) sim/c256_masked_board_transport_main.cpp
+
 rtl-test: $(RTL_SIM) $(CORE_SIM) $(MACHINE_SIM) $(MASKED_SIM) \
-		$(MASKED_REGISTER_SIM) $(MASKED_CORE_SIM) $(MASKED_SHELL_SIM)
+		$(MASKED_REGISTER_SIM) $(MASKED_CORE_SIM) $(MASKED_SHELL_SIM) \
+		$(MASKED_BOARD_SIM)
 	python3 tests/differential.py $(RTL_SIM)
 	python3 tests/core_differential.py $(CORE_SIM)
 	python3 tests/integrity_faults.py $(CORE_SIM)
@@ -134,6 +151,7 @@ rtl-test: $(RTL_SIM) $(CORE_SIM) $(MACHINE_SIM) $(MASKED_SIM) \
 	$(MASKED_REGISTER_SIM)
 	$(MASKED_CORE_SIM)
 	$(MASKED_SHELL_SIM)
+	$(MASKED_BOARD_SIM)
 
 $(BUILD_DIR)/c256_exec.smt2: rtl/c256_exec.sv formal/c256_exec_formal.sv
 	mkdir -p $(BUILD_DIR)
@@ -147,6 +165,10 @@ formal: $(BUILD_DIR)/c256_exec.smt2
 	yosys -q -p 'read_verilog -formal -sv formal/c256_masked_core_shell_contract.sv rtl/c256_byte_assembler.sv rtl/c256_masked_fpga_shell_control.sv rtl/c256_masked_fpga_shell_state.sv rtl/c256_masked_fpga_shell.sv formal/c256_masked_fpga_shell_formal.sv; prep -top c256_masked_fpga_shell_formal; async2sync; clk2fflogic; opt_clean; write_smt2 -wires $(BUILD_DIR)/c256_masked_fpga_shell.smt2'
 	yosys-smtbmc -s z3 -t 12 --presat $(BUILD_DIR)/c256_masked_fpga_shell.smt2
 	yosys-smtbmc -s z3 -i -t 4 --presat $(BUILD_DIR)/c256_masked_fpga_shell.smt2
+	yosys -q -p 'read_verilog -formal -sv formal/c256_masked_fpga_shell_board_contract.sv rtl/c256_board_transport_control.sv rtl/c256_board_transport_state.sv rtl/c256_masked_board_transport.sv formal/c256_masked_board_transport_formal.sv; prep -top c256_masked_board_transport_formal; async2sync; clk2fflogic; opt_clean; write_smt2 -wires $(BUILD_DIR)/c256_masked_board_transport.smt2'
+	yosys-smtbmc -s z3 -t 12 --presat $(BUILD_DIR)/c256_masked_board_transport.smt2
+	yosys-smtbmc -s z3 -i -t 4 --presat $(BUILD_DIR)/c256_masked_board_transport.smt2
+	python3 tests/board_transport_formal_mutation.py
 	yosys-smtbmc -s z3 -t 1 $(BUILD_DIR)/c256_exec.smt2
 	yosys -q -p 'read_verilog -formal -sv rtl/c256_decode.sv formal/c256_decode_formal.sv; prep -top c256_decode_formal; write_smt2 -wires $(BUILD_DIR)/c256_decode.smt2'
 	yosys-smtbmc -s z3 -t 1 $(BUILD_DIR)/c256_decode.smt2
@@ -230,6 +252,16 @@ ecp5-shell: $(MASKED_SHELL_ECP5_NETLIST)
 	python3 tests/netlist_separation.py --technology ecp5 --top c256_masked_fpga_shell $(MASKED_SHELL_ECP5_NETLIST)
 	python3 formal/check_ecp5_planning.py --top c256_masked_fpga_shell $(MASKED_SHELL_ECP5_NETLIST)
 	python3 tests/ecp5_planning.py --top c256_masked_fpga_shell $(MASKED_SHELL_ECP5_NETLIST)
+
+$(MASKED_BOARD_ECP5_NETLIST): $(MASKED_BOARD_RTL) Makefile
+	mkdir -p $(BUILD_DIR)
+	yosys -q -p 'read_verilog -sv $(MASKED_BOARD_RTL); synth_ecp5 -noabc9 -nowidelut -top c256_masked_board_transport -json $@; check -assert'
+
+ecp5-board: $(MASKED_BOARD_ECP5_NETLIST)
+	python3 formal/check_netlist_separation.py --technology ecp5 --top c256_masked_board_transport $(MASKED_BOARD_ECP5_NETLIST)
+	python3 tests/netlist_separation.py --technology ecp5 --top c256_masked_board_transport $(MASKED_BOARD_ECP5_NETLIST)
+	python3 formal/check_ecp5_planning.py --top c256_masked_board_transport $(MASKED_BOARD_ECP5_NETLIST)
+	python3 tests/ecp5_planning.py --top c256_masked_board_transport $(MASKED_BOARD_ECP5_NETLIST)
 
 clean:
 	rm -rf $(BUILD_DIR) target

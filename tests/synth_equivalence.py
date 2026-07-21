@@ -138,6 +138,17 @@ MASKED_SHELL_STATE_TARGET = EquivalenceTarget(
     sequential=True,
     gate_mutation="connect -set provision_active_q_o 1'0",
 )
+BOARD_TRANSPORT_CONTROL_TARGET = EquivalenceTarget(
+    module="c256_board_transport_control",
+    sources=("rtl/c256_board_transport_control.sv",),
+    gate_mutation="connect -set response_valid_o 1'0",
+)
+BOARD_TRANSPORT_STATE_TARGET = EquivalenceTarget(
+    module="c256_board_transport_state",
+    sources=("rtl/c256_board_transport_state.sv",),
+    sequential=True,
+    gate_mutation="connect -set transport_fault_q_o 1'0",
+)
 MASKED_CORE_SOURCES = (
     "rtl/c256_integrity.sv",
     "rtl/c256_integrity_check.sv",
@@ -160,6 +171,12 @@ MASKED_CORE_SOURCES = (
     "rtl/c256_masked_core_state.sv",
     "rtl/c256_masked_core.sv",
 )
+MASKED_SHELL_SOURCES = MASKED_CORE_SOURCES + (
+    "rtl/c256_byte_assembler.sv",
+    "rtl/c256_masked_fpga_shell_control.sv",
+    "rtl/c256_masked_fpga_shell_state.sv",
+    "rtl/c256_masked_fpga_shell.sv",
+)
 MASKED_CORE_TARGET = EquivalenceTarget(
     module="c256_masked_core",
     sources=MASKED_CORE_SOURCES,
@@ -172,13 +189,7 @@ MASKED_CORE_TARGET = EquivalenceTarget(
 )
 MASKED_SHELL_TARGET = EquivalenceTarget(
     module="c256_masked_fpga_shell",
-    sources=MASKED_CORE_SOURCES
-    + (
-        "rtl/c256_byte_assembler.sv",
-        "rtl/c256_masked_fpga_shell_control.sv",
-        "rtl/c256_masked_fpga_shell_state.sv",
-        "rtl/c256_masked_fpga_shell.sv",
-    ),
+    sources=MASKED_SHELL_SOURCES,
     compositional=True,
     proof_retained_cells=(
         "c256_masked_fpga_shell/c:core",
@@ -189,6 +200,22 @@ MASKED_SHELL_TARGET = EquivalenceTarget(
         "c256_masked_fpga_shell/c:state",
     ),
     gate_mutation="connect -set provision_byte_ready_o 1'0",
+)
+BOARD_TRANSPORT_TARGET = EquivalenceTarget(
+    module="c256_masked_board_transport",
+    sources=MASKED_SHELL_SOURCES
+    + (
+        "rtl/c256_board_transport_control.sv",
+        "rtl/c256_board_transport_state.sv",
+        "rtl/c256_masked_board_transport.sv",
+    ),
+    compositional=True,
+    proof_retained_cells=(
+        "c256_masked_board_transport/c:shell",
+        "c256_masked_board_transport/c:control",
+        "c256_masked_board_transport/c:state",
+    ),
+    gate_mutation="connect -set response_valid_o 1'0",
 )
 
 TARGETS = (
@@ -209,8 +236,11 @@ TARGETS = (
     BYTE_ASSEMBLER_TARGET,
     MASKED_SHELL_CONTROL_TARGET,
     MASKED_SHELL_STATE_TARGET,
+    BOARD_TRANSPORT_CONTROL_TARGET,
+    BOARD_TRANSPORT_STATE_TARGET,
     MASKED_CORE_TARGET,
     MASKED_SHELL_TARGET,
+    BOARD_TRANSPORT_TARGET,
 )
 
 

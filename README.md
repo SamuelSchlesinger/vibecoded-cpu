@@ -19,6 +19,9 @@ The project currently includes:
   coordinated fault wiping;
 - a narrow FPGA shell with separate eight-bit share lanes, atomic framed
   provisioning, byte-streamed entropy, and explicit staging-buffer erasure;
+- an exact 50-bit board transport with byte-framed public commands and
+  responses, distinct paired-share and entropy lanes, sticky public status,
+  fail-closed malformed-input wipe, and parser-state zeroization;
 - a first-order Boolean-masked AND building block with a scoped stable-probe
   proof;
 - unbounded compositional proofs of dual-bank wipe synchronization, exhaustive
@@ -29,16 +32,19 @@ The project currently includes:
   masked-AND layers;
 - fail-closed generic-gate, iCE40, and ECP5 netlist audits that preserve the two
   share banks and sole reviewed nonlinear boundary, require complete mapped
-  hierarchies, and reject unintended share mixing;
+  hierarchies, and trace share-zero, share-one, and entropy as distinct
+  sensitive domains;
 - a conservative ECP5-85 logic-planning gate with explicit LUT, register, and
-  package-I/O budgets for both the raw core and narrow shell;
+  package-I/O budgets for the raw core, narrow shell, and exact 50-bit board
+  top;
 - randomized differential tests through Verilator; and
 - compositional formal RTL properties discharged by Yosys SMTBMC and Z3.
 
-The ordinary machine, raw masked core, and masked FPGA shell are separate RTL
-tops. The masked design is not connected to program or data memory. Neither the
-raw two-share port nor the shell's byte lanes constitute a secure key-sideload
-design. This is not yet a side-channel-resistant implementation. See
+The ordinary machine, raw masked core, masked FPGA shell, and masked board
+transport are separate RTL tops. The masked design is not connected to program
+or data memory. Neither the raw two-share port nor the shell/board byte lanes
+constitute a secure key-sideload design. This is not yet a
+side-channel-resistant implementation. See
 [`SECURITY.md`](SECURITY.md) for the precise boundary.
 
 ## Prerequisites
@@ -58,7 +64,7 @@ make test
 
 Individual gates are available as `make rust-test`, `make rtl-test`,
 `make formal`, `make z3`, `make equivalence`, `make netlist`, `make ice40`,
-`make ecp5`, and `make ecp5-shell`.
+`make ecp5`, `make ecp5-shell`, and `make ecp5-board`.
 
 ## Try the simulator
 
@@ -70,9 +76,9 @@ cargo run --quiet --bin c256 -- disasm /tmp/c256-smoke.hex
 ```
 
 The [architecture](docs/architecture.md), [FPGA-shell protocol](docs/fpga-shell.md),
-[threat model](docs/threat-model.md), [instruction set](docs/isa.md),
-[masking model](docs/masking.md), and [verification boundary](docs/verification.md)
-are documented under `docs/`.
+[board transport](docs/board-transport.md), [threat model](docs/threat-model.md),
+[instruction set](docs/isa.md), [masking model](docs/masking.md), and
+[verification boundary](docs/verification.md) are documented under `docs/`.
 The [technology-mapping boundary](docs/technology.md) separates mapped-netlist
 evidence from the physical implementation work that remains. The
 [physical implementation roadmap](docs/physical-roadmap.md) defines the

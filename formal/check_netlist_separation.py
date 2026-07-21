@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed structural audit for a synthesized C256 masked-core netlist."""
+"""Fail-closed structural audit for a synthesized C256 masked netlist."""
 
 from __future__ import annotations
 
@@ -13,13 +13,15 @@ from typing import Any, Iterable
 
 CORE_TOP_MODULE = "c256_masked_core"
 SHELL_TOP_MODULE = "c256_masked_fpga_shell"
+BOARD_TOP_MODULE = "c256_masked_board_transport"
 TOP_MODULE = CORE_TOP_MODULE
-TOP_MODULES = (CORE_TOP_MODULE, SHELL_TOP_MODULE)
+TOP_MODULES = (CORE_TOP_MODULE, SHELL_TOP_MODULE, BOARD_TOP_MODULE)
 BANK_TYPE = "c256_register_file"
 GADGET_TYPE = "c256_masked_and"
 SHARE0 = "share0"
 SHARE1 = "share1"
-SHARES = frozenset((SHARE0, SHARE1))
+ENTROPY = "entropy"
+SENSITIVE_DOMAINS = frozenset((SHARE0, SHARE1, ENTROPY))
 GENERIC_TECHNOLOGY = "generic"
 ICE40_TECHNOLOGY = "ice40"
 ECP5_TECHNOLOGY = "ecp5"
@@ -49,6 +51,9 @@ EXPECTED_HIERARCHY_MODULES = frozenset(
 SHELL_EXPECTED_HIERARCHY_MODULES = (
     EXPECTED_HIERARCHY_MODULES - {CORE_TOP_MODULE}
 ) | {SHELL_TOP_MODULE}
+BOARD_EXPECTED_HIERARCHY_MODULES = (
+    EXPECTED_HIERARCHY_MODULES - {CORE_TOP_MODULE}
+) | {BOARD_TOP_MODULE}
 
 Bit = int | str
 Cell = dict[str, Any]
@@ -70,7 +75,7 @@ TOP_PORT_POLICY: PortPolicy = {
     "provision_share1_i": ("input", 256, SHARE1),
     "random_valid_i": ("input", 1, None),
     "random_ready_o": ("output", 1, None),
-    "random_i": ("input", 256, None),
+    "random_i": ("input", 256, ENTROPY),
     "halted_o": ("output", 1, None),
     "fault_o": ("output", 1, None),
     "wipe_busy_o": ("output", 1, None),
@@ -97,7 +102,7 @@ SHELL_TOP_PORT_POLICY: PortPolicy = {
     "provision_share1_byte_i": ("input", 8, SHARE1),
     "random_byte_valid_i": ("input", 1, None),
     "random_byte_ready_o": ("output", 1, None),
-    "random_byte_i": ("input", 8, None),
+    "random_byte_i": ("input", 8, ENTROPY),
     "halted_o": ("output", 1, None),
     "fault_o": ("output", 1, None),
     "wipe_busy_o": ("output", 1, None),
@@ -106,13 +111,33 @@ SHELL_TOP_PORT_POLICY: PortPolicy = {
     "instruction_count_o": ("output", 32, None),
 }
 
+BOARD_TOP_PORT_POLICY: PortPolicy = {
+    "clk_i": ("input", 1, None),
+    "rst_ni": ("input", 1, None),
+    "request_valid_i": ("input", 1, None),
+    "request_ready_o": ("output", 1, None),
+    "request_byte_i": ("input", 8, None),
+    "response_valid_o": ("output", 1, None),
+    "response_ready_i": ("input", 1, None),
+    "response_byte_o": ("output", 8, None),
+    "provision_byte_valid_i": ("input", 1, None),
+    "provision_byte_ready_o": ("output", 1, None),
+    "provision_share0_byte_i": ("input", 8, SHARE0),
+    "provision_share1_byte_i": ("input", 8, SHARE1),
+    "random_byte_valid_i": ("input", 1, None),
+    "random_byte_ready_o": ("output", 1, None),
+    "random_byte_i": ("input", 8, ENTROPY),
+}
+
 TOP_PORT_POLICIES = {
     CORE_TOP_MODULE: TOP_PORT_POLICY,
     SHELL_TOP_MODULE: SHELL_TOP_PORT_POLICY,
+    BOARD_TOP_MODULE: BOARD_TOP_PORT_POLICY,
 }
 EXPECTED_HIERARCHIES = {
     CORE_TOP_MODULE: EXPECTED_HIERARCHY_MODULES,
     SHELL_TOP_MODULE: SHELL_EXPECTED_HIERARCHY_MODULES,
+    BOARD_TOP_MODULE: BOARD_EXPECTED_HIERARCHY_MODULES,
 }
 
 BANK_PORT_POLICY: PortPolicy = {
@@ -144,7 +169,7 @@ GADGET_PORT_POLICY: PortPolicy = {
     "b_share1_i": ("input", 256, SHARE1),
     "random_valid_i": ("input", 1, None),
     "random_ready_o": ("output", 1, None),
-    "random_i": ("input", 256, None),
+    "random_i": ("input", 256, ENTROPY),
     "response_valid_o": ("output", 1, None),
     "result_share0_o": ("output", 256, SHARE0),
     "result_share1_o": ("output", 256, SHARE1),
@@ -451,7 +476,7 @@ def _check_untainted(
     domains = _labels_for(labels, bits)
     if domains:
         result.errors.append(
-            f"{label}: secret-share data reaches public/control port "
+            f"{label}: sensitive data reaches public/control port "
             f"({','.join(sorted(domains))})"
         )
 
@@ -608,12 +633,12 @@ def audit_design(
         incoming: frozenset[str] = frozenset()
         for _, bits in _cell_inputs(cell):
             incoming |= _labels_for(labels, bits)
-        if incoming == SHARES:
+        if len(incoming & SENSITIVE_DOMAINS) > 1:
             mixed_cells.append(f"{name}:{cell.get('type')}")
     result.mixed_cells = len(mixed_cells)
     if mixed_cells:
         result.errors.append(
-            f"forbidden share mixing in {len(mixed_cells)} mapped cells "
+            f"forbidden sensitive-domain mixing in {len(mixed_cells)} mapped cells "
             f"(first: {sorted(mixed_cells)[0]})"
         )
 
@@ -639,6 +664,7 @@ def audit_design(
         ("b_share0_i", SHARE0),
         ("a_share1_i", SHARE1),
         ("b_share1_i", SHARE1),
+        ("random_i", ENTROPY),
     ):
         bits = gadget_ports[port]
         _check_exact_domain(
@@ -649,6 +675,7 @@ def audit_design(
         "b_share0_i",
         "a_share1_i",
         "b_share1_i",
+        "random_i",
     }
     for port, bits in _cell_inputs(gadget):
         if port not in share_input_ports:
@@ -675,7 +702,7 @@ def load_design(path: Path) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Audit a fully mapped Yosys JSON netlist for C256 share separation"
+            "Audit a fully mapped Yosys JSON netlist for C256 sensitive-domain separation"
         )
     )
     parser.add_argument("netlist", type=Path)
@@ -713,7 +740,7 @@ def main(argv: list[str] | None = None) -> int:
         "1 reviewed masked-AND "
         f"boundary preserved; {result.mapped_cells} mapped cells and "
         f"{result.hierarchy_mapped_cells} hierarchy-expanded mapped cells; "
-        f"{result.labeled_bits} share-tainted bits checked; "
+        f"{result.labeled_bits} sensitive-domain bits checked; "
         f"{result.mixed_cells} forbidden mixed cells"
     )
     if args.technology in {ICE40_TECHNOLOGY, ECP5_TECHNOLOGY}:

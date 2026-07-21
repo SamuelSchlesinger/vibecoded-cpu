@@ -12,7 +12,9 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from formal.check_netlist_separation import (
+    BOARD_TOP_MODULE,
     CORE_TOP_MODULE,
+    ENTROPY,
     ECP5_TECHNOLOGY,
     GENERIC_TECHNOLOGY,
     ICE40_TECHNOLOGY,
@@ -140,6 +142,12 @@ def share_seed_bit(
     return bit
 
 
+def public_output_port(top_module: str) -> str:
+    if top_module == BOARD_TOP_MODULE:
+        return "response_byte_o"
+    return "fault_o"
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Mutation tests for the C256 share-separation audit"
@@ -175,7 +183,7 @@ def main() -> int:
         maximum_top_bit(top) + 1,
     )
     expect_failure(
-        design, args.technology, args.top, "forbidden share mixing"
+        design, args.technology, args.top, "forbidden sensitive-domain mixing"
     )
     del cells[injected_name]
 
@@ -225,12 +233,23 @@ def main() -> int:
     expect_failure(design, args.technology, args.top, "keep_hierarchy")
     share0_bank["attributes"]["keep_hierarchy"] = original_keep
 
-    original_fault_bit = top["ports"]["fault_o"]["bits"][0]
-    top["ports"]["fault_o"]["bits"][0] = share0_bank["connections"][
+    public_port = public_output_port(args.top)
+    original_public_bit = top["ports"][public_port]["bits"][0]
+    top["ports"][public_port]["bits"][0] = share0_bank["connections"][
         "lhs_data_o"
     ][0]
-    expect_failure(design, args.technology, args.top, f"{args.top}.fault_o")
-    top["ports"]["fault_o"]["bits"][0] = original_fault_bit
+    expect_failure(
+        design, args.technology, args.top, f"{args.top}.{public_port}"
+    )
+    top["ports"][public_port]["bits"][0] = original_public_bit
+
+    top["ports"][public_port]["bits"][0] = share_seed_bit(
+        top, args.top, ENTROPY
+    )
+    expect_failure(
+        design, args.technology, args.top, f"{args.top}.{public_port}"
+    )
+    top["ports"][public_port]["bits"][0] = original_public_bit
 
     final = audit_design(design, args.technology, args.top)
     if not final.ok:
@@ -239,7 +258,7 @@ def main() -> int:
     print(
         f"netlist separation tests ({args.technology}, {args.top}): "
         "positive design and "
-        "6 fail-closed mutations passed"
+        "7 fail-closed mutations passed"
     )
     return 0
 

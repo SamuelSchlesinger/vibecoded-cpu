@@ -36,6 +36,11 @@ C256 uses several intentionally different representations of the design:
   from the captured provisioning state.
 - `rtl/c256_masked_fpga_shell.sv` composes two share assemblers, one entropy
   assembler, and the masked core behind a 142-bit FPGA-facing boundary.
+- `rtl/c256_board_transport_control.sv` and
+  `rtl/c256_board_transport_state.sv` separate public byte-protocol policy from
+  parser, response, and sticky-event storage.
+- `rtl/c256_masked_board_transport.sv` composes the exact 50-bit production
+  boundary around the masked FPGA shell.
 - `tests/differential.py` uses Python integers as an independent ALU oracle.
 - `tests/core_differential.py` independently models instruction sequencing and
   terminal faults.
@@ -49,13 +54,13 @@ C256 uses several intentionally different representations of the design:
 - `formal/prove_masked_and_probing.py` checks the gadget's scoped one-bit stable
   single-probe distributions.
 - `formal/check_netlist_separation.py` audits generic-gate, iCE40-primitive,
-  and ECP5-primitive masked-core artifacts for mapped-hierarchy closure and
-  share-domain isolation.
-- `tests/netlist_separation.py` injects six structural violations into each
+  and ECP5-primitive masked-core/shell/board artifacts for mapped-hierarchy
+  closure and share/entropy-domain isolation.
+- `tests/netlist_separation.py` injects seven structural violations into each
   mapping profile and requires the netlist audit to reject each one.
 - `formal/check_ecp5_planning.py` applies conservative ECP5-85 LUT/register
-  budgets, reports the raw-core interface overflow, and enforces the shell's
-  package-I/O planning bound.
+  budgets, reports the raw-core interface overflow, enforces the shell's
+  package-I/O planning bound, and pins the board top to exactly 50 port bits.
 - `tests/ecp5_planning.py` checks the positive budget result and requires LUT
   and register overflow mutations to fail; the shell profile also requires an
   interface-overflow mutation to fail.
@@ -63,8 +68,13 @@ C256 uses several intentionally different representations of the design:
   and erasure behavior by base checking and temporal induction.
 - `formal/c256_masked_fpga_shell_formal.sv` proves framed provisioning and
   staging-clear invariants against an explicit nondeterministic core contract.
+- `formal/c256_masked_board_transport_formal.sv` proves parsing, snapshots,
+  response stability, fault behavior, and zeroization against an explicit
+  nondeterministic inner-shell contract.
 - `sim/c256_masked_fpga_shell_main.cpp` exercises the complete concrete shell,
   core, protected banks, and masked AND together.
+- `sim/c256_masked_board_transport_main.cpp` exercises the complete concrete
+  stack only through the 50-bit production interface.
 - `tests/masked_register_formal_mutation.py` requires the dual-bank formal gate
   to reject secret-dependent premature wipe completion.
 - `tests/synth_equivalence.py` compares selected security-critical
@@ -82,7 +92,7 @@ cross-checked rather than generated from one implementation.
 1. Rust formatting, warning-free Clippy, and Python syntax compilation.
 2. Rust architectural-model, assembler, and tool tests.
 3. Verilator lint of the complete machine, masked gadget, masked register file,
-   masked core, and masked FPGA shell tops.
+   masked core, masked FPGA shell, and masked board-transport tops.
 4. 6,600 edge and deterministic-random execution-unit vectors.
 5. A 4,033-instruction randomized sequential program plus three illegal
    programs covering unknown opcode, reserved bits, and unused operands.
@@ -109,50 +119,61 @@ cross-checked rather than generated from one implementation.
     admission, lockstep byte order, atomic provisioning, abort, instruction
     exclusion, entropy assembly and consumption, masked XOR/AND execution,
     explicit wipe, fault-triggered erasure, and the 32-cycle core scrub.
-14. Exhaustive SMT proofs of all execution-unit opcode outputs and canonical
+14. Concrete board-transport execution through the exact production interface,
+    covering fragmented public frames, physical-reset erasure, paired
+    provisioning, abort, status/counter snapshots, response backpressure,
+    separate entropy, XOR/AND execution, explicit wipe, malformed input,
+    terminal lockout, and transport/shell staging zeroization.
+15. Exhaustive SMT proofs of all execution-unit opcode outputs and canonical
     decoding for every 32-bit instruction word.
-15. Exhaustive masked-profile proofs of canonical subset decoding, source-use
+16. Exhaustive masked-profile proofs of canonical subset decoding, source-use
     metadata, and recombined linear-operation semantics.
-16. Exhaustive SMT proof of the control next-state relation, including deferred
+17. Exhaustive SMT proof of the control next-state relation, including deferred
     memory issue, terminal states, integrity faults, and counter overflow.
-17. Exhaustive RTL and direct-Z3 proofs that every one-, two-, or three-bit
+18. Exhaustive RTL and direct-Z3 proofs that every one-, two-, or three-bit
     corruption in a 39-bit integrity lane has nonzero syndrome.
-18. A twelve-step base check and successful temporal-induction proof that a
+19. A twelve-step base check and successful temporal-induction proof that a
     protected register resets coherently and updates or holds its data/check
     pair atomically.
-19. Twelve-step base checks and successful temporal-induction proofs of the wipe
+20. Twelve-step base checks and successful temporal-induction proofs of the wipe
     controller at five- and eight-bit address widths.
-20. Exhaustive wipe-priority and one-hot register-write assertions, plus
+21. Exhaustive wipe-priority and one-hot register-write assertions, plus
     12-step base checks and successful temporal-induction proofs that an
     arbitrary protected slot is zero by wipe completion and both masked-bank
     controllers remain synchronized with a reference transition model. A
     secret-dependent premature-completion mutation must fail.
-21. A six-global-step, two-address compositional data-memory proof covering
+22. A six-global-step, two-address compositional data-memory proof covering
     reset, registered response timing, uninitialized reads, and store/load
     coherence under a declared integrity contract.
-22. A ten-global-step compositional ordinary-core proof of instruction
+23. A ten-global-step compositional ordinary-core proof of instruction
     retirement, terminal-state stability, illegal-instruction containment, and
     overflow containment.
-23. A 12-global-step compositional masked-core proof of entropy gating, linear
+24. A 12-global-step compositional masked-core proof of entropy gating, linear
     retirement, deferred AND retirement, illegal/counter faults, and terminal
     state stability.
-24. Direct Z3 proofs of opcode uniqueness, encoding injectivity, reserved-bit
+25. A 12-global-step board-transport proof and successful temporal-induction
+    step for parser invariants, exact framing and handshakes, response stability,
+    snapshots, sticky events, terminal cancellation, malformed-input wipe, and
+    zeroization. An ignored-command fault mutation must fail.
+26. Direct Z3 proofs of opcode uniqueness, encoding injectivity, reserved-bit
     non-aliasing, and wide-add decomposition.
-25. RTL-to-synthesis equivalence for lane and wide integrity logic, register-bank
+27. RTL-to-synthesis equivalence for lane and wide integrity logic, register-bank
     selectors and write logic, the protected register, wipe controller, the
     complete bank by proved-module composition, the masked-AND network and
     wrapper, the masked-core transition and state register, and the complete
     sequential masked core by proved-module composition. The byte assembler,
-    shell control, shell state, and complete shell composition use the same
-    method. Ten semantic mutation tests must fail.
-26. Generic-gate, iCE40-primitive, and ECP5-primitive synthesis of the masked
-    core followed by complete reachable-hierarchy classification and two-domain
-    taint propagation over every mapped integration primitive, plus six
-    fail-closed mutations per profile.
-27. Conservative ECP5-85 pre-route planning gates for LUT4 and register use on
-    both raw core and shell. The raw 883-bit interface is reported as a
-    laboratory-only overflow; the 142-bit shell must pass the package-I/O bound.
-    Two raw-core and three shell planning mutations must fail.
+    shell control/state, transport control/state, and complete shell/board
+    compositions use the same method. Thirteen semantic mutation tests must
+    fail.
+28. Generic-gate, iCE40-primitive, and ECP5-primitive synthesis followed by
+    complete reachable-hierarchy classification and three-domain taint
+    propagation over every mapped integration primitive, plus seven fail-closed
+    mutations per audited top/profile.
+29. Conservative ECP5-85 pre-route planning gates for LUT4 and register use on
+    the raw core, shell, and board top. The raw 883-bit interface is reported as
+    a laboratory-only overflow, the 142-bit shell must pass the package-I/O
+    bound, and the board boundary must remain exactly 50 bits. Two raw-core and
+    three shell/board planning mutations must fail.
 
 ## Proof boundary
 
@@ -235,15 +256,28 @@ address remains stable, and abort/wipe/terminal clears erase all staging state.
 It is a protocol and zeroization proof, not a theorem about the concrete core's
 architectural data or a physical leakage model.
 
+The 12-step board-transport proof is likewise compositional. Its inner-shell
+contract permits arbitrary request readiness, public status, events, PC, and
+instruction count while maintaining reset behavior. The proof checks all parser
+states and buffers, least-significant-first instruction assembly, exact
+ready/valid equations, held responses, counter/status snapshots, sticky-event
+capture and clear, fault monotonicity, malformed-command/address wipe,
+read-only terminal diagnostics, and cancellation/zeroization. Temporal
+induction establishes those invariants beyond the bounded trace. This is a
+public protocol/state proof, not a theorem about share values or physical
+leakage.
+
 `make equivalence` preprocesses every selected target and runs the complete
 generic Yosys `synth` flow. Structural reduction and direct SAT prove the lane
 and wide integrity logic, bank selectors and write logic, masked-AND source
 network, all logic inside `c256_masked_core_step`, and all logic inside
-`c256_masked_fpga_shell_control` for every input; current core state is
-represented as unconstrained inputs. After asynchronous-reset normalization,
-temporal induction proves the protected-register storage element, wipe
-controller, registered `c256_masked_and` wrapper, byte assembler,
-`c256_masked_core_state`, and `c256_masked_fpga_shell_state`.
+`c256_masked_fpga_shell_control`, and all logic inside
+`c256_board_transport_control` for every input; current core state is represented
+as unconstrained inputs. After asynchronous-reset normalization, temporal
+induction proves the protected-register storage element, wipe controller,
+registered `c256_masked_and` wrapper, byte assembler,
+`c256_masked_core_state`, `c256_masked_fpga_shell_state`, and
+`c256_board_transport_state`.
 
 The complete 32-entry bank uses a separate compositional flow. Its wrapper
 retains only the independently proved user-module boundaries and otherwise
@@ -252,8 +286,9 @@ through full synthesis. The proof deliberately does not use Yosys `-icells` or
 ignore unknown cells: speculative correspondences between symmetric internal
 generic cells could be unsound. Negative tests force synthesized protected
 state, a bank output, a masked result bit, response validity, public core state,
-byte-buffer state, shell control/state, and complete core/shell outputs and are
-accepted only when `equiv_status` reports an unproven cell.
+byte/parser-buffer state, shell/transport control and state, and complete
+core/shell/board outputs and are accepted only when `equiv_status` reports an
+unproven cell.
 
 The complete sequential masked core uses the same sound compositional rule.
 Its proof flow retains the already proved transition and state modules alongside
@@ -273,6 +308,13 @@ provisioning-ready mutation is rejected. The ECP5 security artifact does not
 retain the shell control, state, or assemblers: those are flattened and audited
 as mapped integration logic.
 
+The complete board top uses the same flow. It retains the independently proved
+shell, transport control, and transport state; the remaining 50-bit wrapper
+wiring stays visible. Forward structural equivalence proves that composition
+unchanged through full synthesis, and a forced response-valid mutation is
+rejected. The ECP5 security artifact flattens and audits the transport logic as
+mapped integration cells.
+
 The netlist audit is a fail-closed structural analysis of generic-gate,
 iCE40-primitive, and ECP5-primitive JSON emitted by the locally installed
 Yosys. It requires exactly two retained `c256_register_file` cells and one
@@ -287,13 +329,14 @@ instance-expanded mapped cells. The iCE40 artifact has 10,522 mapped integration
 primitives and 62,556 instance-expanded primitives. The ECP5 artifact has
 11,441 mapped integration primitives and 63,075 instance-expanded primitives.
 The narrow ECP5 shell artifact has 14,887 mapped integration primitives and
-66,521 instance-expanded primitives; it labels 14,391 share-tainted bits and
-finds zero forbidden mixing. Its 142-bit interface passes the pre-board
-package-I/O planning gate.
-The FPGA profiles are genuine primitive mappings, but no part/package fit,
-timing, placement, routing, or bitstream is established. All three audits are
-sensitive to generated structure and have six fail-closed mutations; none is an
-equivalence proof or a physical leakage theorem. See
+66,521 instance-expanded primitives; it labels 15,361 sensitive-domain bits and
+finds zero forbidden mixing. The board artifact has 14,247 mapped integration
+primitives and 65,881 instance-expanded primitives; it labels 14,504
+sensitive-domain bits, finds zero forbidden mixing, and has exactly 50 port
+bits. The FPGA profiles are genuine primitive mappings, but no placed/routed
+fit, timing result, or bitstream is established. Each audited top/profile is
+sensitive to generated structure and has seven fail-closed mutations; none is
+an equivalence proof or a physical leakage theorem. See
 [`technology.md`](technology.md).
 
 The complete ordinary top-level core is not proved unbounded. Its ten-step proof

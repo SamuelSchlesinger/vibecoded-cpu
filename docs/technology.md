@@ -8,12 +8,12 @@ different questions and none is a physical side-channel result.
 `make netlist` runs the complete generic Yosys `synth` flow. It preserves the
 two protected share-bank instances and the registered masked-AND instance as
 named review boundaries, maps the surrounding integration to Yosys one-bit
-generic cells, and runs the two-domain separation audit.
+generic cells, and runs the three-domain separation audit.
 
 The current artifact contains 14,711 mapped integration cells. Recursively
 expanding the retained module instances gives 125,063 mapped primitive
-instances. The audit labels 16,278 integration bits with a share domain and
-finds no forbidden mixed cell.
+instances. The audit labels 16,534 integration bits with a share or entropy
+domain and finds no forbidden mixed cell.
 
 ## iCE40 primitive mapping
 
@@ -28,8 +28,8 @@ Every reachable leaf cell must be one of the explicitly reviewed primitives:
 The current artifact contains 10,522 mapped integration primitives: 10,391
 LUTs, 59 carry cells, and 72 flip-flops. Recursively expanding the retained
 module instances gives 62,556 primitive instances: 41,924 `SB_LUT4`, 65
-`SB_CARRY`, 20,560 `SB_DFFER`, and 7 `SB_DFFR`. The audit labels 12,288
-integration bits and finds no forbidden mixed primitive. A candidate device
+`SB_CARRY`, 20,560 `SB_DFFER`, and 7 `SB_DFFR`. The audit labels 12,544
+sensitive-domain bits and finds no forbidden mixed primitive. A candidate device
 must accommodate at least those fully expanded resources before routing and
 timing overhead are considered.
 
@@ -47,8 +47,8 @@ from obscuring the LUT4 resource count. Every reachable leaf must be one of
 
 The current artifact contains 11,441 mapped integration primitives and 63,075
 instance-expanded primitives: 42,454 `LUT4`, 20,568 `TRELLIS_FF`, and 53
-`CCU2C`. The audit labels 12,958 integration bits and finds no forbidden mixed
-primitive.
+`CCU2C`. The audit labels 13,214 sensitive-domain bits and finds no forbidden
+mixed primitive.
 
 The [ECP5 family datasheet](https://www.latticesemi.com/-/media/LatticeSemi/Documents/DataSheets/ECP5/FPGA-DS-02012-3-4-ECP5-ECP5G-Family-Data-Sheet.ashx?document_id=50461)
 lists 84k LUTs for the LFE5U-85 and describes a register paired with each LUT4
@@ -70,28 +70,37 @@ planning bound.
 
 The current shell artifact contains 14,887 mapped integration primitives and
 66,521 instance-expanded primitives: 45,048 `LUT4`, 21,360 `TRELLIS_FF`, and
-113 `CCU2C`. The audit labels 14,391 integration bits with a share domain and
-finds no forbidden mixed primitive. It uses the same conservative 58,800 LUT4
-and register limits as the raw-core gate and passes both. Six structural
-mutations and three planning mutations, including interface overflow, must
-fail.
+113 `CCU2C`. The audit labels 15,361 sensitive-domain bits and finds no forbidden
+mixed primitive. It uses the same conservative 58,800 LUT4 and register limits
+as the raw-core gate and passes both. Seven structural mutations and three
+planning mutations, including interface overflow, must fail.
 
 This resolves the raw interface's logical package-I/O blocker, but it is not a
 package or board fit. The 365-I/O number is checked before reserving pins for
 power, configuration, clocks, board peripherals, or duplicated/isolated
 routing. A real target may impose a much smaller usable-pin budget.
 
-The reference physical target is now ULX3S-85F. Its 56 exposed GPIO still cannot
-carry the 142-bit shell, so the next RTL gate is a 50-bit board transport that
-serializes only public instructions, commands, counters, and status while
-retaining distinct eight-bit lanes for both shares and entropy. The interface
-budget, protocol requirements, and ordered post-synthesis gates are specified in
-[`physical-roadmap.md`](physical-roadmap.md).
+## ECP5 board-transport planning
+
+`make ecp5-board` maps `c256_masked_board_transport`. It serializes only public
+instructions, lifecycle commands, counters, and status, while retaining
+distinct eight-bit lanes for both shares and entropy. The production top has
+exactly 50 port bits: 48 exposed GPIO plus onboard clock/reset on the ULX3S-85F
+reference, leaving eight of its 56 header pins unassigned.
+
+The current board artifact contains 14,247 mapped integration primitives and
+65,881 instance-expanded primitives: 44,310 `LUT4`, 21,441 `TRELLIS_FF`, and
+130 `CCU2C`. The audit labels 14,504 sensitive-domain bits and finds no
+forbidden mixed primitive. It passes the 58,800 LUT/register limits. Seven
+structural mutations and three planning mutations, including any change to the
+exact 50-bit boundary, must fail. The protocol and lifecycle boundary are
+documented in [`board-transport.md`](board-transport.md).
 
 The next ECP5 tool boundary is Project Trellis plus `nextpnr-ecp5`, as
 documented by [nextpnr](https://github.com/YosysHQ/nextpnr). Neither
 `nextpnr-ecp5` nor `ecppack` is installed in the current environment, and the
-project has not selected a package, pinout, board, or clock constraint.
+project has not created an LPF pin assignment or run placement, routing, timing,
+or bitstream generation for the selected board/package/clock.
 
 ## Fail-closed checks
 
@@ -101,14 +110,15 @@ All three mapping profiles require:
 - the exact reviewed reachable user-module graph;
 - no unclassified leaf cell anywhere in that hierarchy;
 - share-zero and share-one writeback to reach only their respective banks;
-- no secret-tainted bank or gadget control port;
-- no cross-share mapped cell outside the masked-AND boundary; and
-- no secret-tainted public output.
+- no sensitive-tainted bank or gadget control port;
+- exact share-zero, share-one, and entropy domains at the gadget data inputs;
+- no cross-domain mapped cell outside the masked-AND boundary; and
+- no sensitive-tainted public output.
 
-Each profile also rejects six deliberate mutations: a mixed cell, an
+Each profile/top also rejects seven deliberate mutations: a mixed cell, an
 unclassified top-level cell, an unclassified cell hidden inside the retained
-gadget, cross-bank writeback, removed hierarchy protection, and a share wired to
-a public fault output.
+gadget, cross-bank writeback, removed hierarchy protection, and separate share
+and entropy leaks to a public output.
 
 The taint propagation is deliberately conservative: every input domain of a
 mapped cell propagates to all of its outputs. It does not use functional
@@ -119,13 +129,12 @@ don't-care arguments to excuse a structurally mixed LUT.
 The two protected banks and masked-AND gadget are intentional logical review
 boundaries. Their behavior is covered by RTL proofs, synthesis equivalence, and
 concrete tests; their placement is not constrained here. A physical claim still
-requires a selected FPGA or ASIC technology, full flattening or a hierarchy-
-aware implementation flow, non-overlapping share regions, controlled routing
-and clock/reset distribution, post-route structural re-audit, timing closure,
-and leakage measurements under a declared model.
+requires full implementation of the selected FPGA target, non-overlapping share
+regions, controlled routing and clock/reset distribution, post-route structural
+re-audit, timing closure, and leakage measurements under a declared model.
 
 For an FPGA implementation, the next tool boundary is part-specific
 place-and-route and bitstream generation. For an ASIC implementation, it is a
 real Liberty/LEF/PDK plus a place-and-route flow. The current machine has Yosys
-but neither physical implementation stack installed. The shell protocol and
-its security boundary are documented in [`fpga-shell.md`](fpga-shell.md).
+but not the ECP5 place-and-route/bitstream tools. The ordered board gates are
+documented in [`physical-roadmap.md`](physical-roadmap.md).

@@ -11,6 +11,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from formal.check_ecp5_planning import (
+    BOARD_TRANSPORT_PORT_BITS,
     ECP5_85_MAX_IO,
     LUT4_LIMIT,
     REGISTER_LIMIT,
@@ -19,6 +20,7 @@ from formal.check_ecp5_planning import (
     top_port_bits,
 )
 from formal.check_netlist_separation import (
+    BOARD_TOP_MODULE,
     CORE_TOP_MODULE,
     ECP5_TECHNOLOGY,
     TOP_MODULES,
@@ -64,7 +66,12 @@ def main() -> int:
         raise AssertionError("excess-register mutation unexpectedly passed")
 
     mutation_count = 2
-    if args.top != CORE_TOP_MODULE:
+    if args.top == BOARD_TOP_MODULE:
+        io_errors = interface_errors(BOARD_TRANSPORT_PORT_BITS + 1, args.top)
+        if not any("physical boundary changed" in error for error in io_errors):
+            raise AssertionError("changed-board-boundary mutation unexpectedly passed")
+        mutation_count += 1
+    elif args.top != CORE_TOP_MODULE:
         io_errors = interface_errors(ECP5_85_MAX_IO + 1, args.top)
         if not any("package I/O budget exceeded" in error for error in io_errors):
             raise AssertionError("excess-I/O mutation unexpectedly passed")

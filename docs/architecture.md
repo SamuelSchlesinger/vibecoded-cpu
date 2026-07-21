@@ -128,6 +128,24 @@ boundary and the final wiring composition independently synthesis-equivalent.
 The exact transaction contract and its non-claims are documented in
 [`fpga-shell.md`](fpga-shell.md).
 
+## Masked board transport
+
+`c256_masked_board_transport` is a separate 50-bit integration top around the
+FPGA shell. Its public eight-bit request lane submits byte-framed instructions,
+provision-start addresses, abort, secure-wipe, and status/counter-read commands;
+an independent public response lane returns stable snapshotted bytes under
+backpressure. Two eight-bit share lanes retain one atomic paired handshake, and
+the eight-bit entropy lane retains an independent handshake.
+
+`c256_board_transport_control` owns combinational parsing, arbitration,
+snapshots, and fail-closed policy. `c256_board_transport_state` owns the parser,
+payload, response, sticky-event, and transport-fault registers. Unknown
+commands, noncanonical register addresses, and invalid parser states set a
+sticky transport fault and request an inner wipe. Only public reads remain
+available after a terminal event. Physical reset is the only out-of-band
+recovery and is required to preempt an abandoned incomplete public frame. See
+[`board-transport.md`](board-transport.md) for the exact byte contract.
+
 ## Wipe lifecycle
 
 `secure_wipe_i` is an out-of-band abort request. Its rising edge suppresses
@@ -174,8 +192,9 @@ The project deliberately uses independent representations:
 5. Yosys direct equivalence compares integrity and protected-state primitives,
    the complete protected register bank by proved-module composition, the
    extracted masked transition and state register, both masked-AND modules, the
-   complete sequential masked core, and the FPGA-shell buffering, control,
-   state, and complete composition across generic synthesis.
+   complete sequential masked core, the FPGA-shell buffering/control/state, and
+   the board-transport parser/state and complete compositions across generic
+   synthesis.
 6. A differential test sends randomized vectors through Verilator and compares
    the results with an independent Python model.
 
@@ -210,10 +229,12 @@ the two named share banks and registered masked-AND boundary. A fail-closed
 taint analysis
 checks the flattened integration around those retained cells, requires the
 complete reachable hierarchy to terminate in reviewed mapped cells, requires
-same-domain writeback, rejects share-tainted public/control paths, and allows
-both input domains to meet only at the reviewed gadget. Mutation tests cover
-loss of hierarchy, wrong-bank wiring, an extra mixed cell, unclassified cells
-at the top and inside a retained boundary, and a public leak.
+same-domain writeback, rejects sensitive-tainted public/control paths, and
+allows share-zero and share-one to meet only at the reviewed gadget. Entropy is
+a third sensitive domain and must reach only the gadget randomness input.
+Mutation tests cover loss of hierarchy, wrong-bank wiring, an extra mixed cell,
+unclassified cells at the top and inside a retained boundary, and independent
+share/entropy public leaks.
 
 A separate equivalence gate proves the integrity encoders/checkers, protected
 register, wipe controller, register-bank selectors and write logic,
@@ -222,16 +243,19 @@ masked-core transition and sequential state register unchanged by full generic
 synthesis. The 32-entry bank and complete masked-core wrappers are proved
 compositionally across those independently proved user-module boundaries.
 Negative tests alter protected state, a bank output, masked result data,
-sequential response validity, public core state, and a complete-core output and
+sequential response validity, public core state, byte/parser buffers,
+shell/transport control and state, and complete core/shell/board outputs and
 require every mutation to fail.
 
-The next security gate is physical: select a concrete FPGA part, package, board,
-clock, and pinout for the narrow shell; assign non-overlapping floorplan
-regions; constrain placement and routing; analyze clock/reset coupling; and
-evaluate an explicit leakage model on the post-route netlist. The current FPGA
-primitive artifacts have no place-and-route step. Expanding the masked
-instruction set before that gate would enlarge an unvalidated physical surface. See
-[`technology.md`](technology.md).
+The next security gate is physical. The reference part, package, board, clock,
+and 50-bit logical boundary are selected, but there is no LPF assignment or
+place-and-route result. Project Trellis, `nextpnr-ecp5`, and `ecppack` must be
+installed; then the design must close timing at 25 MHz before non-overlapping
+share regions, controlled routing, clock/reset coupling, and an explicit
+post-route leakage model can be evaluated. Expanding the masked instruction set
+before that gate would enlarge an unvalidated physical surface. See
+[`technology.md`](technology.md) and
+[`physical-roadmap.md`](physical-roadmap.md).
 
 Functional correctness, digital noninterference, masking-model proofs, and
 physical leakage testing are distinct gates. None substitutes for another.
