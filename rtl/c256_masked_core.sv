@@ -196,7 +196,9 @@ module c256_masked_core (
     assign and_request_valid = !pending_q && control_ready &&
                                and_issue_eligible;
 
-    c256_masked_and masked_and (
+    // Preserve the complete registered gadget as the only reviewed
+    // cross-share boundary in post-synthesis structural checks.
+    (* keep_hierarchy = "yes" *) c256_masked_and masked_and (
         .clk_i(clk_i),
         .rst_ni(rst_ni),
         .wipe_i(wipe_start || wipe_busy_o),

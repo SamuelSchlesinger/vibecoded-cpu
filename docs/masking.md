@@ -89,9 +89,39 @@ This source-level stable-value argument does not model glitches, transitions,
 coupling, multi-wire probes, randomness reuse, biased entropy, synthesis
 rewrites, placement, routing, power, or EM leakage. In particular, a synthesis
 tool may restructure the XOR tree and introduce different internal nodes. A
-glitch-resistant gadget family, registered share-domain boundaries,
-post-synthesis structural checks, and physical leakage experiments are required
-before claiming side-channel resistance.
+glitch-resistant gadget family, technology-specific constraints, and physical
+leakage experiments are required before claiming side-channel resistance.
+
+## Generic-gate netlist audit
+
+`make netlist` runs Yosys `synth -flatten` while preserving the two protected
+share-bank instances and the complete registered masked-AND instance with
+`keep_hierarchy`. The remaining top-level logic is mapped to Yosys generic
+one-bit gates and registers. `formal/check_netlist_separation.py` then performs
+a conservative two-domain taint propagation:
+
+- provisioning inputs and each bank's data outputs seed their corresponding
+  share domain;
+- each bank write-data input must carry exactly its own domain, while its
+  address, enable, clock, reset, and wipe controls must be untainted;
+- all four gadget share inputs must reach the correctly labeled port, all gadget
+  control/entropy inputs must be untainted, and the registered gadget outputs
+  are treated as freshly reviewed share-zero/share-one values;
+- no other mapped primitive may combine both domains; and
+- no top-level public output may depend on either share.
+
+On the current netlist this checks 14,548 mapped top-level cells and 16,132
+share-tainted bits with zero forbidden mixed cells. The companion mutation test
+proves the checker rejects an injected mixed gate, a cross-bank write, a removed
+hierarchy attribute, and a share wired to a public output.
+
+This is structural evidence for the generic Yosys netlist, not physical
+separation. The retained banks and gadget are intentional trust boundaries:
+their internal behavior is covered by the corresponding RTL, formal-component,
+and concrete tests, while the taint audit covers integration around them. It
+does not establish
+RTL-to-netlist equivalence, glitch resistance inside the gadget, technology-cell
+behavior, floorplanning, routing distance, coupling, power, or EM leakage.
 
 ## Verification boundary
 
@@ -108,7 +138,7 @@ supplies arbitrary fault-free operands and does not model write/read coherence.
 Its AND contract preserves acceptance, registered response, holding, and wipe
 timing while leaving result shares symbolic; the concrete data equation is proved
 separately. The top proof therefore establishes bounded control sequencing,
-entropy gating, illegal/counter faults, and counter updates—not an end-to-end theorem
-that every architectural register always recombines to an unmasked reference
+entropy gating, illegal/counter faults, and counter updates—not an end-to-end
+theorem that every architectural register always recombines to an unmasked reference
 machine. Concrete linear and AND writeback are covered by the Verilated core
 test.

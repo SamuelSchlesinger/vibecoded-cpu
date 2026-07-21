@@ -66,10 +66,12 @@ dual-bank wipe.
 
 The AND gadget is checked only in a stable, one-wire probing model with ideal
 independent input masks and fresh randomness. Named RTL banks and
-`keep_hierarchy` annotations are constraint anchors, not physical-separation
-evidence. The current profile therefore does not satisfy the mature design's
-glitch, transition, entropy-source, secure-provisioning, netlist, or physical
-requirements.
+`keep_hierarchy` annotations are verified to survive generic-gate Yosys
+synthesis. A conservative taint audit finds no top-level cross-share primitive
+outside the retained gadget. Those are structural constraint anchors, not
+physical-separation evidence. The current profile therefore does not satisfy the
+mature design's glitch, transition, entropy-source, secure-provisioning,
+technology-mapped, placement/routing, or physical requirements.
 
 ## Claims discipline
 

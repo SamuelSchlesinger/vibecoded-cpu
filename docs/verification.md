@@ -37,6 +37,10 @@ C256 uses several intentionally different representations of the design:
 - `formal/prove_isa.py` proves encoding structure directly with Z3 bit-vectors.
 - `formal/prove_masked_and_probing.py` checks the gadget's scoped one-bit stable
   single-probe distributions.
+- `formal/check_netlist_separation.py` audits the synthesized generic-gate
+  masked-core integration for hierarchy preservation and share-domain isolation.
+- `tests/netlist_separation.py` injects four structural violations and requires
+  the netlist audit to reject each one.
 
 Sharing an encoding assignment does not make two executable models independent.
 The Rust, Python, and SystemVerilog semantics are therefore handwritten and
@@ -96,6 +100,9 @@ cross-checked rather than generated from one implementation.
     state stability.
 22. Direct Z3 proofs of opcode uniqueness, encoding injectivity, reserved-bit
     non-aliasing, and wide-add decomposition.
+23. Generic-gate synthesis of the masked core followed by two-domain taint
+    propagation over every mapped top-level primitive, plus negative tests for
+    forbidden mixing, wrong-bank writeback, lost hierarchy, and public leakage.
 
 ## Proof boundary
 
@@ -134,8 +141,8 @@ The masked register file has concrete dual-bank composition and fault/wipe
 evidence. Its two banks instantiate the same protected register file whose
 atomic element and integrity construction are proved separately. There is not
 yet a dedicated unbounded theorem for synchronized whole-bank behavior, nor a
-post-synthesis theorem that the two named hierarchy instances remain physically
-separate.
+physical theorem that the two named hierarchy instances occupy separated cells
+or routing resources.
 
 The 12-step masked-core proof is also assume-guarantee.
 `formal/c256_masked_register_file_contract.sv` supplies arbitrary fault-free
@@ -149,6 +156,15 @@ stability. It does not establish masked architectural-state equivalence or
 whole-core integrity/wipe behavior. Those integration paths currently have
 concrete Verilator evidence; the data equations and integrity blocks have their
 separate proofs.
+
+The netlist audit is a fail-closed structural analysis of the generic-gate JSON
+emitted by the locally installed Yosys. It requires exactly two retained
+`c256_register_file` cells and one retained `c256_masked_and` cell, then
+flattens and taint-checks the integration logic around them. Gadget outputs are
+explicitly relabeled as reviewed remasked shares; this is the sole allowed
+cross-domain boundary. The audit is sensitive to the generated structure and
+has mutation evidence, but it is not a formal equivalence proof, a technology
+mapping, a placement/routing check, or a physical leakage theorem.
 
 The complete ordinary top-level core is not proved unbounded. Its ten-step proof
 is assume-guarantee: `formal/c256_exec_contract.sv` keeps 256-bit results symbolic

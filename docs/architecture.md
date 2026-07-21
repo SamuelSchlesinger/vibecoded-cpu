@@ -119,8 +119,8 @@ bits. Register and data scrubs run concurrently, and machine `wipe_done_o` pulse
 only on the data-memory final write, exactly 256 rising edges after the accepted
 request. Program memory is public and intentionally retained. Securely
 sideloaded keys, internal mask/entropy state, and released-result buffers do not
-yet exist; each must
-join the completion tree when introduced. This is a digital overwrite schedule,
+yet exist; each must join the completion tree when introduced. This is a
+digital overwrite schedule,
 not a physical data-remanence claim.
 
 The masked core starts both share-bank wipe controllers together. Either share's
@@ -164,11 +164,18 @@ but physical share separation, glitch resistance, entropy generation, secure
 provisioning, masked memory, and a result-release policy remain open. See
 [`masking.md`](masking.md) for the precise proof assumptions and non-claims.
 
-The next security gate is post-synthesis evidence: preserve the named share
-hierarchies, reject unintended cross-share logic outside reviewed gadgets, apply
-placement/routing constraints, and evaluate a leakage model on the resulting
-netlist. Expanding the instruction set before that gate would enlarge an
-unvalidated physical surface.
+A generic-gate Yosys synthesis gate now preserves the two named share banks and
+registered masked-AND boundary. A fail-closed taint analysis checks the flattened
+top around those retained cells, requires same-domain writeback, rejects
+share-tainted public/control paths, and allows both input domains to meet only at
+the reviewed gadget. Mutation tests demonstrate that loss of hierarchy,
+wrong-bank wiring, an extra mixed gate, and a public leak all fail the gate.
+
+The next security gate is technology-specific: map to a concrete cell library,
+assign non-overlapping floorplan regions, constrain placement and routing,
+analyze clock/reset coupling, and evaluate an explicit leakage model on the
+post-route netlist. Expanding the masked instruction set before that gate would
+enlarge an unvalidated physical surface.
 
 Functional correctness, digital noninterference, masking-model proofs, and
 physical leakage testing are distinct gates. None substitutes for another.

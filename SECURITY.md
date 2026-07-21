@@ -59,6 +59,12 @@ treated as side-channel resistant or suitable for protecting production keys.
 - Exhaustive masked-profile decode and linear-recombination assertions plus a
   12-global-step compositional control proof for entropy acceptance, deferred
   AND retirement, illegal/counter faults, and terminal-state stability.
+- A generic-gate Yosys synthesis audit that requires exactly two retained
+  protected share-bank instances and one retained masked-AND boundary. Taint
+  propagation checks every mapped top-level primitive and rejects cross-share
+  mixing outside that boundary, wrong-bank writes, secret-tainted public/control
+  paths, or loss of hierarchy. Four deliberate netlist mutations confirm those
+  failures are detected.
 
 ## Not yet established
 
@@ -78,9 +84,10 @@ treated as side-channel resistant or suitable for protecting production keys.
 - A complete masked ISA, masked memory, secure key flow, internal entropy flow,
   or controlled result release. The restricted register execution profile is
   functional, but its AND gadget has a source-level stable single-probe argument
-  only; transition, glitch, multi-probe, netlist, and physical leakage models
-  remain unproved.
-- Post-synthesis share separation or placement-and-routing constraints.
+  only; transition, glitch, multi-probe, technology-mapped, and physical leakage
+  models remain unproved.
+- Technology-library mapping, separate floorplanning regions, placement/routing
+  constraints, clock-tree analysis, or post-route share-separation evidence.
 - Power, EM, timing, or fault-injection resistance on an FPGA or ASIC.
 - Physical data remanence guarantees. The current claim is a digital RTL
   overwrite schedule, not an analog erasure measurement.
@@ -98,8 +105,8 @@ treated as side-channel resistant or suitable for protecting production keys.
   Verilator behavior and fault campaigns. The top-core formal harness currently
   excludes `wld` and `wst` and does not prove the machine wrapper end to end.
 
-Passing the current tests establishes functional properties only. It does not
-establish the absence of physical side channels.
+Passing the current tests establishes scoped digital functional and structural
+properties only. It does not establish the absence of physical side channels.
 
 Security-sensitive reports should include the commit or source archive, exact
 tool versions, failing command, and smallest available reproducer.

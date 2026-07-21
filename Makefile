@@ -1,4 +1,4 @@
-.PHONY: test rust-test rust-lint rtl-test formal z3 lint clean
+.PHONY: test rust-test rust-lint rtl-test formal z3 netlist lint clean
 
 BUILD_DIR := build
 
@@ -34,8 +34,9 @@ MASKED_REGISTER_OBJ_DIR := $(BUILD_DIR)/masked_register_obj_dir
 MASKED_REGISTER_SIM := $(MASKED_REGISTER_OBJ_DIR)/Vc256_masked_register_file
 MASKED_CORE_OBJ_DIR := $(BUILD_DIR)/masked_core_obj_dir
 MASKED_CORE_SIM := $(MASKED_CORE_OBJ_DIR)/Vc256_masked_core
+MASKED_CORE_NETLIST := $(BUILD_DIR)/c256_masked_core_netlist.json
 
-test: rust-lint rust-test lint rtl-test formal z3
+test: rust-lint rust-test lint rtl-test formal z3 netlist
 
 rust-lint:
 	cargo fmt -- --check
@@ -142,6 +143,14 @@ z3:
 	python3 formal/prove_isa.py
 	python3 formal/prove_integrity.py
 	python3 formal/prove_masked_and_probing.py
+
+$(MASKED_CORE_NETLIST): $(MASKED_CORE_RTL) Makefile
+	mkdir -p $(BUILD_DIR)
+	yosys -q -p 'read_verilog -sv $(MASKED_CORE_RTL); synth -top c256_masked_core -flatten; check -assert; write_json $@'
+
+netlist: $(MASKED_CORE_NETLIST)
+	python3 formal/check_netlist_separation.py $(MASKED_CORE_NETLIST)
+	python3 tests/netlist_separation.py $(MASKED_CORE_NETLIST)
 
 clean:
 	rm -rf $(BUILD_DIR) target

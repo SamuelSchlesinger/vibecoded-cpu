@@ -19,6 +19,8 @@ The project now has two checked execution profiles:
   coordinated fault wiping;
 - a first-order Boolean-masked AND building block with a scoped stable-probe
   proof;
+- a fail-closed generic-gate netlist audit that preserves the two share banks
+  and sole reviewed nonlinear boundary, then rejects unintended share mixing;
 - randomized differential tests through Verilator; and
 - compositional formal RTL properties discharged by Yosys SMTBMC and Z3.
 
@@ -44,7 +46,7 @@ make test
 ```
 
 Individual gates are available as `make rust-test`, `make rtl-test`,
-`make formal`, and `make z3`.
+`make formal`, `make z3`, and `make netlist`.
 
 ## Try the simulator
 
