@@ -20,7 +20,8 @@ The project now has two checked execution profiles:
 - a first-order Boolean-masked AND building block with a scoped stable-probe
   proof;
 - exhaustive RTL-to-generic-synthesis equivalence for integrity and protected
-  state primitives, the masked AND, and the masked core transition;
+  state primitives, compositional equivalence for the complete protected
+  register bank, and equivalence for the masked AND and masked core transition;
 - a fail-closed generic-gate netlist audit that preserves the two share banks
   and sole reviewed nonlinear boundary, then rejects unintended share mixing;
 - randomized differential tests through Verilator; and

@@ -105,9 +105,11 @@ cross-checked rather than generated from one implementation.
     state stability.
 22. Direct Z3 proofs of opcode uniqueness, encoding injectivity, reserved-bit
     non-aliasing, and wide-add decomposition.
-23. RTL-to-synthesis equivalence for lane and wide integrity logic, the
-    protected register, wipe controller, masked-AND network and wrapper, and the
-    combinational masked-core transition, plus three semantic mutation tests.
+23. RTL-to-synthesis equivalence for lane and wide integrity logic, register-bank
+    selectors and write logic, the protected register, wipe controller, the
+    complete bank by proved-module composition, the masked-AND network and
+    wrapper, and the combinational masked-core transition, plus four semantic
+    mutation tests.
 24. Generic-gate synthesis of the masked core followed by two-domain taint
     propagation over every mapped top-level primitive, plus negative tests for
     forbidden mixing, wrong-bank writeback, lost hierarchy, and public leakage.
@@ -146,11 +148,13 @@ source-network independence under ideal fresh independent randomness; it is not
 a glitch, transition, netlist, multi-probe, or physical leakage theorem.
 
 The masked register file has concrete dual-bank composition and fault/wipe
-evidence. Its two banks instantiate the same protected register file whose
-atomic element and integrity construction are proved separately. There is not
-yet a dedicated unbounded theorem for synchronized whole-bank behavior, nor a
-physical theorem that the two named hierarchy instances occupy separated cells
-or routing resources.
+evidence. Its two banks instantiate the same protected register file. The
+bank's selectors, write arbitration and integrity generation, integrity checks,
+atomic storage element, and wipe controller are each proved through synthesis;
+the wiring-only 32-entry wrapper is then proved compositionally across those
+retained boundaries. There is not yet a dedicated unbounded source-level
+theorem for synchronized dual-bank behavior, nor a physical theorem that the
+two named hierarchy instances occupy separated cells or routing resources.
 
 The 12-step masked-core proof is also assume-guarantee.
 `formal/c256_masked_register_file_contract.sv` supplies arbitrary fault-free
@@ -165,22 +169,24 @@ whole-core integrity/wipe behavior. Those integration paths currently have
 concrete Verilator evidence; the data equations and integrity blocks have their
 separate proofs.
 
-`make equivalence` preprocesses and flattens each selected module, then runs the
-complete generic Yosys `synth` flow. Structural reduction and direct SAT prove
-the lane and wide integrity logic, masked-AND source network, and all logic
-inside `c256_masked_core_step` for every input; current core state is represented
-as unconstrained inputs. After asynchronous-reset normalization, temporal
-induction proves the protected-register storage element, wipe controller, and
-registered `c256_masked_and` wrapper. Negative tests force synthesized protected
-state, a masked result bit, and response validity low and are accepted only when
-`equiv_status` reports an unproven cell.
+`make equivalence` preprocesses every selected target and runs the complete
+generic Yosys `synth` flow. Structural reduction and direct SAT prove the lane
+and wide integrity logic, bank selectors and write logic, masked-AND source
+network, and all logic inside `c256_masked_core_step` for every input; current
+core state is represented as unconstrained inputs. After asynchronous-reset
+normalization, temporal induction proves the protected-register storage
+element, wipe controller, and registered `c256_masked_and` wrapper.
 
-This component set covers the complete primitive inventory inside each retained
-register bank, but not the 32-instance bank's address muxes, write-enable
-distribution, and composition as one sequential module. A flattened monolithic
-bank proof reaches exact induction but is not currently fast enough for the
-local gate. Full bank and top-level state-flop equivalence therefore remain open
-rather than being inferred from the component proofs.
+The complete 32-entry bank uses a separate compositional flow. Its wrapper
+retains only the independently proved user-module boundaries and otherwise
+contains wiring. Forward structural equivalence proves that wiring unchanged
+through full synthesis. The proof deliberately does not use Yosys `-icells` or
+ignore unknown cells: speculative correspondences between symmetric internal
+generic cells could be unsound. Negative tests force synthesized protected
+state, a bank output, a masked result bit, and response validity low and are
+accepted only when `equiv_status` reports an unproven cell. This covers the
+complete protected bank through explicit composition, but not the masked core's
+top-level state flops.
 
 The netlist audit is a fail-closed structural analysis of the generic-gate JSON
 emitted by the locally installed Yosys. It requires exactly two retained
@@ -196,9 +202,9 @@ is assume-guarantee: `formal/c256_exec_contract.sv` keeps 256-bit results symbol
 while preserving the control behavior exhaustively established for the concrete
 ALU, and `formal/c256_register_file_contract.sv` models arbitrary fault-free
 operands. The latter assumption is supported by the real encoder/checker theorem
-and the inductive protected-register storage theorem. Address-selection wiring
-and full-module composition are additionally exercised through the Verilated
-core, but this is not claimed as a formal equivalence proof. The top-core harness
+and the inductive protected-register storage theorem. The real bank's address
+selection, write distribution, and full wrapper composition additionally have
+the synthesis-equivalence proof described above. The top-core harness
 explicitly excludes `wld` and `wst`; their defer/retire paths are covered by the
 exhaustive combinational control proof and concrete machine tests, not by the
 ten-step sequential theorem.

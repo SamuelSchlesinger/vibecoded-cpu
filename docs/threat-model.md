@@ -70,9 +70,11 @@ independent input masks and fresh randomness. Named RTL banks and
 synthesis. A conservative taint audit finds no top-level cross-share primitive
 outside the retained gadget. The extracted combinational core transition and
 both combinational and registered masked-AND modules are also proved
-functionally unchanged by generic synthesis. Functional equivalence and
-structural constraint anchors are not
-physical-separation evidence. The current profile therefore does not satisfy
+functionally unchanged by generic synthesis. Each complete protected share bank
+is likewise covered through independently proved boundaries and a wiring-only
+compositional equivalence proof. Functional equivalence and structural
+constraint anchors are not physical-separation evidence. The current profile
+therefore does not satisfy
 the mature design's glitch, transition, entropy-source, secure-provisioning,
 technology-mapped, placement/routing, or physical requirements.
 

@@ -6,7 +6,9 @@ BUILD_DIR := build
 INTEGRITY_RTL := rtl/c256_integrity.sv rtl/c256_integrity_check.sv \
 	rtl/c256_wide_integrity_encode.sv rtl/c256_wide_integrity_check.sv
 REGISTER_RTL := $(INTEGRITY_RTL) rtl/c256_wipe_control.sv \
-	rtl/c256_protected_register.sv rtl/c256_register_file.sv
+	rtl/c256_protected_register.sv rtl/c256_register_file_select_data.sv \
+	rtl/c256_register_file_select_check.sv \
+	rtl/c256_register_file_write_logic.sv rtl/c256_register_file.sv
 CORE_RTL := $(REGISTER_RTL) rtl/c256_exec.sv rtl/c256_decode.sv \
 	rtl/c256_control.sv rtl/c256_core.sv
 MACHINE_RTL := $(CORE_RTL) rtl/c256_program_memory.sv \

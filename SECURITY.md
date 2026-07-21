@@ -60,10 +60,13 @@ treated as side-channel resistant or suitable for protecting production keys.
   12-global-step compositional control proof for entropy acceptance, deferred
   AND retirement, illegal/counter faults, and terminal-state stability.
 - Exhaustive equivalence before and after full generic Yosys synthesis for the
-  lane and wide integrity logic, protected-register storage, wipe controller,
-  masked-AND source network and registered wrapper, and the masked core's
-  extracted combinational transition. Deliberate protected-state, masked-data,
-  and response-valid mutations are rejected by the same gate.
+  lane and wide integrity logic, register-bank selectors and write logic,
+  protected-register storage, wipe controller, masked-AND source network and
+  registered wrapper, and the masked core's extracted combinational transition.
+  The complete 32-entry protected bank is additionally proved by composing
+  those independently proved boundaries through a wiring-only wrapper.
+  Deliberate protected-state, bank-output, masked-data, and response-valid
+  mutations are rejected by the same gate.
 - A generic-gate Yosys synthesis audit that requires exactly two retained
   protected share-bank instances and one retained masked-AND boundary. Taint
   propagation checks every mapped top-level primitive and rejects cross-share
@@ -101,9 +104,10 @@ treated as side-channel resistant or suitable for protecting production keys.
 - End-to-end RTL-to-netlist equivalence of the sequential masked core. The
   standalone combinational equivalence gate covers the extracted transition and
   the retained masked-AND module has its own sequential equivalence proof, but
-  the 32-entry protected-bank composition and top-level state flops remain
-  uncovered. The bank's integrity, storage, and wipe primitives are proved
-  separately through synthesis.
+  the top-level state flops remain uncovered. Each complete 32-entry protected
+  bank is covered compositionally through independently proved selectors, write
+  logic, integrity logic, storage, and wipe control; this is not a monolithic
+  flattened proof of the complete masked core.
 - An unbounded proof of either complete sequential core. Atomic
   protected-register storage is inductive and the common control transition is
   exhaustive, but both top-level composition checks remain bounded and use

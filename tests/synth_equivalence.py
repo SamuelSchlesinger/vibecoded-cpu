@@ -17,6 +17,7 @@ class EquivalenceTarget:
     module: str
     sources: tuple[str, ...]
     sequential: bool = False
+    compositional: bool = False
     gate_mutation: str | None = None
 
 
@@ -46,6 +47,22 @@ WIDE_INTEGRITY_CHECK_TARGET = EquivalenceTarget(
         "rtl/c256_wide_integrity_check.sv",
     ),
 )
+REGISTER_FILE_SELECT_DATA_TARGET = EquivalenceTarget(
+    module="c256_register_file_select_data",
+    sources=("rtl/c256_register_file_select_data.sv",),
+)
+REGISTER_FILE_SELECT_CHECK_TARGET = EquivalenceTarget(
+    module="c256_register_file_select_check",
+    sources=("rtl/c256_register_file_select_check.sv",),
+)
+REGISTER_FILE_WRITE_TARGET = EquivalenceTarget(
+    module="c256_register_file_write_logic",
+    sources=(
+        "rtl/c256_integrity.sv",
+        "rtl/c256_wide_integrity_encode.sv",
+        "rtl/c256_register_file_write_logic.sv",
+    ),
+)
 PROTECTED_REGISTER_TARGET = EquivalenceTarget(
     module="c256_protected_register",
     sources=("rtl/c256_protected_register.sv",),
@@ -56,6 +73,22 @@ WIPE_CONTROL_TARGET = EquivalenceTarget(
     module="c256_wipe_control",
     sources=("rtl/c256_wipe_control.sv",),
     sequential=True,
+)
+REGISTER_FILE_TARGET = EquivalenceTarget(
+    module="c256_register_file",
+    sources=(
+        "rtl/c256_integrity.sv",
+        "rtl/c256_wide_integrity_encode.sv",
+        "rtl/c256_wide_integrity_check.sv",
+        "rtl/c256_wipe_control.sv",
+        "rtl/c256_protected_register.sv",
+        "rtl/c256_register_file_select_data.sv",
+        "rtl/c256_register_file_select_check.sv",
+        "rtl/c256_register_file_write_logic.sv",
+        "rtl/c256_register_file.sv",
+    ),
+    compositional=True,
+    gate_mutation="connect -set wipe_done_o 1'0",
 )
 MASKED_AND_COMB_TARGET = EquivalenceTarget(
     module="c256_masked_and_comb",
@@ -87,8 +120,12 @@ TARGETS = (
     INTEGRITY_CHECK_TARGET,
     WIDE_INTEGRITY_ENCODE_TARGET,
     WIDE_INTEGRITY_CHECK_TARGET,
+    REGISTER_FILE_SELECT_DATA_TARGET,
+    REGISTER_FILE_SELECT_CHECK_TARGET,
+    REGISTER_FILE_WRITE_TARGET,
     PROTECTED_REGISTER_TARGET,
     WIPE_CONTROL_TARGET,
+    REGISTER_FILE_TARGET,
     MASKED_AND_COMB_TARGET,
     MASKED_AND_TARGET,
     MASKED_CORE_STEP_TARGET,
@@ -103,16 +140,32 @@ def yosys_script(
         f"read_verilog -sv {sources}",
         f"hierarchy -top {target.module}",
         "proc",
-        "flatten",
-        "opt_clean",
-        # Stop equiv_opt immediately before proof so the same explicit flow can
-        # be mutation-tested. Combinational targets use direct SAT; sequential
-        # targets normalize asynchronous reset and use temporal induction.
-        "equiv_opt -run :prove synth",
     ]
+    if not target.compositional:
+        commands.append("flatten")
+    commands.extend(
+        (
+            "opt_clean",
+            # Stop equiv_opt immediately before proof so the same explicit flow
+            # can be mutation-tested. Combinational targets use direct SAT;
+            # sequential targets normalize reset and use temporal induction.
+            "equiv_opt -run :prove synth",
+        )
+    )
     if gate_mutation is not None:
         commands.extend(("cd gate", gate_mutation, "cd .."))
-    if target.sequential:
+    if target.compositional:
+        commands.extend(
+            (
+                "equiv_make gold gate equiv",
+                "hierarchy -top equiv",
+                # Match only independently proved user-module boundaries. In
+                # particular, do not use -icells: symmetric generic cells can
+                # produce speculative and false internal correspondences.
+                "equiv_struct -fwd",
+            )
+        )
+    elif target.sequential:
         commands.extend(
             (
                 "async2sync gold gate",
