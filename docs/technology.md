@@ -85,8 +85,8 @@ routing. A real target may impose a much smaller usable-pin budget.
 `make ecp5-board` maps `c256_masked_board_transport`. It serializes only public
 instructions, lifecycle commands, counters, and status, while retaining
 distinct eight-bit lanes for both shares and entropy. The production top has
-exactly 50 port bits: 48 exposed GPIO plus onboard clock/reset on the ULX3S-85F
-reference, leaving eight of its 56 header pins unassigned.
+exactly 50 port bits: 48 external connector signals plus onboard clock/reset on
+C256 Board v0.
 
 The current board artifact contains 14,247 mapped integration primitives and
 65,881 instance-expanded primitives: 44,310 `LUT4`, 21,441 `TRELLIS_FF`, and
@@ -99,14 +99,16 @@ documented in [`board-transport.md`](board-transport.md).
 The local physical tool boundary is now Project Trellis 1.4, `ecppack` 1.4,
 and official `nextpnr-ecp5` 0.10 at commit
 `84856bd6696e91e11a0974141a09458fb33f42b8`, built for all Trellis ECP5 device
-databases. The exact LPF is derived from the official ULX3S v2.x/v3.0.x
-constraint file at commit `6a92cec6b177191c5b0f80e260013a1f8ec147dd`.
-`make ulx3s-constraints` checks all 50 pins, signal directions, inactive pulls,
-25 MHz clock, and separated header groups, then rejects five deliberate
-mutations. `make ulx3s-pack` then asks nextpnr to bind all 50 package I/O,
-promote the 25 MHz clock to one global `DCCA`, and pack the complete design. The
-current packed result uses 44,620 `TRELLIS_COMB` and 21,441 `TRELLIS_FF` cells.
-Placement, routing, timing, and bitstream generation have not yet run.
+databases. C256 Board v0 uses a project-owned signal-to-ball assignment; its
+selected package-coordinate and I/O-bank facts are frozen from the CC0-1.0
+Project Trellis database. `make c256-board-constraints` checks the exact 50-bit
+RTL boundary, four distinct domain banks, connector ground returns, dedicated
+25 MHz clock input, signal directions, inactive pulls, frozen package facts,
+and generated LPF, then rejects nine deliberate mutations.
+`make c256-board-pack` asks nextpnr to bind all 50 package I/O, promote the
+25 MHz clock to one global `DCCA`, and pack the complete design. The current
+packed result uses 44,620 `TRELLIS_COMB` and 21,441 `TRELLIS_FF` cells.
+No completed placement, routing, timing, or bitstream result exists.
 
 ## Fail-closed checks
 

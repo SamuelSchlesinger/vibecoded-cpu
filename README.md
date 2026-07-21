@@ -67,7 +67,9 @@ make test
 Individual gates are available as `make rust-test`, `make rtl-test`,
 `make formal`, `make z3`, `make equivalence`, `make netlist`, `make ice40`,
 `make ecp5`, `make ecp5-shell`, `make ecp5-board`,
-`make ulx3s-constraints`, and `make ulx3s-pack`.
+`make c256-board-constraints`, and `make c256-board-pack`. The much slower
+physical continuation is explicit: `make c256-board-route`,
+`make c256-board-timing`, and `make c256-board-bitstream`.
 
 ## Try the simulator
 
@@ -84,5 +86,13 @@ The [architecture](docs/architecture.md), [FPGA-shell protocol](docs/fpga-shell.
 [verification boundary](docs/verification.md) are documented under `docs/`.
 The [technology-mapping boundary](docs/technology.md) separates mapped-netlist
 evidence from the physical implementation work that remains. The
-[physical implementation roadmap](docs/physical-roadmap.md) defines the
-reference board and ordered post-synthesis gates.
+[physical implementation roadmap](docs/physical-roadmap.md) defines the custom
+board checkpoint and ordered post-synthesis gates. Its frozen electrical and
+pin architecture is under [`boards/c256-v0`](boards/c256-v0/README.md).
+
+## License and provenance
+
+Original C256 material is licensed under the [Apache License 2.0](LICENSE).
+Design lineage and primary literature are recorded in
+[`REFERENCES.md`](REFERENCES.md); identified third-party data and historical
+derived material are covered by [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

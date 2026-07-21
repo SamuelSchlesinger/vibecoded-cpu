@@ -88,10 +88,11 @@ constraint anchors are not physical-separation evidence. The current profile
 therefore does not satisfy
 the mature design's glitch, transition, entropy-source, secure-provisioning,
 placed/routed, or physical requirements. Neither FPGA mapping produces a
-placed/routed bitstream. The exact 50-bit ECP5 board transport passes pre-route
-logic and interface planning for the selected ULX3S-85F reference target, but no
-LPF pin assignment, floorplan, placement, routing, timing result, or bitstream
-exists.
+placed/routed bitstream. The exact 50-bit ECP5 board transport has a checked,
+custom `LFE5U-85F-6BG381C` assignment that separates public/control, share 0,
+share 1, and entropy by I/O bank, and nextpnr packs the complete top. No
+completed placement, routing, timing result, post-route separation audit,
+bitstream, or physical side-channel measurement exists.
 
 ## Claims discipline
 

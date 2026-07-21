@@ -208,12 +208,12 @@ equivalence flow. Neither check establishes glitch resistance, physical
 technology-cell behavior, floorplanning, routing distance, coupling, power, or
 EM leakage.
 
-No FPGA result is a device-fit or bitstream claim. ULX3S-85F,
-`LFE5U-85F-6BG381C`, its 25 MHz clock, and the 50-bit logical boundary are the
-reference target, but no LPF pin assignment, placement, routing, or timing
-result exists. The raw ECP5 core's 883-bit laboratory interface remains
-ineligible as a device top; the board top passes only pre-route logic/interface
-planning. See
+No FPGA result is a routed-device or bitstream claim. C256 Board v0 freezes a
+project-owned `LFE5U-85F-6BG381C` pin assignment, 25 MHz clock, four-bank I/O
+partition, and 50-bit logical boundary. Nextpnr accepts and packs all 50 I/O,
+but no completed placement, routing, timing-closure, post-route separation, or
+bitstream result exists. The raw ECP5 core's 883-bit laboratory interface
+remains ineligible as a device top. See
 [`technology.md`](technology.md) for the exact mapping boundary.
 
 ## Verification boundary

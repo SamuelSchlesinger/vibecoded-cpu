@@ -1,7 +1,7 @@
 # Masked board transport
 
-`c256_masked_board_transport` is the production-interface candidate for the
-ULX3S-85F bring-up target. It wraps `c256_masked_fpga_shell` with a byte-framed
+`c256_masked_board_transport` is the production-interface candidate for C256
+Board v0. It wraps `c256_masked_fpga_shell` with a byte-framed
 public command/response parser while preserving separate paired-share and
 entropy lanes. The synthesizable top has exactly 50 port bits and exposes no
 verification or secret-readback interface.

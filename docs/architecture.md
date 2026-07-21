@@ -247,13 +247,14 @@ sequential response validity, public core state, byte/parser buffers,
 shell/transport control and state, and complete core/shell/board outputs and
 require every mutation to fail.
 
-The next security gate is physical. The reference part, package, board, clock,
-and 50-bit logical boundary are selected, but there is no LPF assignment or
-place-and-route result. Project Trellis, `nextpnr-ecp5`, and `ecppack` must be
-installed; then the design must close timing at 25 MHz before non-overlapping
-share regions, controlled routing, clock/reset coupling, and an explicit
-post-route leakage model can be evaluated. Expanding the masked instruction set
-before that gate would enlarge an unvalidated physical surface. See
+The next security gate is physical. C256 Board v0 freezes the part, package,
+clock, connector architecture, 50-bit logical boundary, and four-bank custom
+LPF; Project Trellis/nextpnr successfully packs the complete top. There is no
+completed place-and-route result. The design must close timing at 25 MHz before
+non-overlapping share regions, controlled routing, clock/reset coupling, and an
+explicit post-route leakage model can be evaluated. Expanding the masked
+instruction set before that gate would enlarge an unvalidated physical
+surface. See
 [`technology.md`](technology.md) and
 [`physical-roadmap.md`](physical-roadmap.md).
 

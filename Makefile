@@ -1,4 +1,4 @@
-.PHONY: test rust-test rust-lint rtl-test formal z3 equivalence netlist ice40 ecp5 ecp5-shell ecp5-board ulx3s-constraints ulx3s-pack lint clean
+.PHONY: test rust-test rust-lint rtl-test formal z3 equivalence netlist ice40 ecp5 ecp5-shell ecp5-board c256-board-constraints c256-board-constraints-update c256-board-pack c256-board-route-audit c256-board-route c256-board-timing c256-board-bitstream lint clean
 
 BUILD_DIR := build
 
@@ -64,10 +64,24 @@ MASKED_CORE_ICE40_NETLIST := $(BUILD_DIR)/c256_masked_core_ice40_netlist.json
 MASKED_CORE_ECP5_NETLIST := $(BUILD_DIR)/c256_masked_core_ecp5_netlist.json
 MASKED_SHELL_ECP5_NETLIST := $(BUILD_DIR)/c256_masked_fpga_shell_ecp5_netlist.json
 MASKED_BOARD_ECP5_NETLIST := $(BUILD_DIR)/c256_masked_board_transport_ecp5_netlist.json
-ULX3S_CONSTRAINTS := constraints/ulx3s_v20_c256.lpf
-ULX3S_PACK_REPORT := $(BUILD_DIR)/c256_masked_board_transport_ulx3s_pack.json
+C256_BOARD_MANIFEST := boards/c256-v0/board.toml
+C256_BOARD_PIN_FACTS := boards/c256-v0/selected-package-pins.csv
+C256_BOARD_CONSTRAINTS := constraints/c256_v0.lpf
+C256_BOARD_PACK_REPORT := $(BUILD_DIR)/c256_masked_board_transport_c256_v0_pack.json
+C256_BOARD_ROUTER ?= router2
+C256_BOARD_THREADS ?= 8
+C256_BOARD_ROUTE_STEM = $(BUILD_DIR)/c256_masked_board_transport_c256_v0_$(C256_BOARD_ROUTER)_seed1
+C256_BOARD_ROUTE_STAMP = $(C256_BOARD_ROUTE_STEM).stamp
+C256_BOARD_ROUTE_CONFIG = $(C256_BOARD_ROUTE_STEM).config
+C256_BOARD_ROUTE_REPORT = $(C256_BOARD_ROUTE_STEM)_report.json
+C256_BOARD_ROUTE_JSON = $(C256_BOARD_ROUTE_STEM)_routed.json
+C256_BOARD_ROUTE_SDF = $(C256_BOARD_ROUTE_STEM).sdf
+C256_BOARD_ROUTE_LOG = $(C256_BOARD_ROUTE_STEM).log
+C256_BOARD_PLACED_SVG = $(C256_BOARD_ROUTE_STEM)_placed.svg
+C256_BOARD_ROUTED_SVG = $(C256_BOARD_ROUTE_STEM)_routed.svg
+C256_BOARD_BITSTREAM = $(C256_BOARD_ROUTE_STEM).bit
 
-test: rust-lint rust-test lint rtl-test formal z3 equivalence netlist ice40 ecp5 ecp5-shell ecp5-board ulx3s-constraints
+test: rust-lint rust-test lint rtl-test formal z3 equivalence netlist ice40 ecp5 ecp5-shell ecp5-board c256-board-constraints c256-board-route-audit
 
 rust-lint:
 	cargo fmt -- --check
@@ -265,17 +279,54 @@ ecp5-board: $(MASKED_BOARD_ECP5_NETLIST)
 	python3 formal/check_ecp5_planning.py --top c256_masked_board_transport $(MASKED_BOARD_ECP5_NETLIST)
 	python3 tests/ecp5_planning.py --top c256_masked_board_transport $(MASKED_BOARD_ECP5_NETLIST)
 
-ulx3s-constraints: $(ULX3S_CONSTRAINTS) \
-		formal/check_ulx3s_constraints.py tests/ulx3s_constraints.py
-	python3 formal/check_ulx3s_constraints.py $(ULX3S_CONSTRAINTS)
-	python3 tests/ulx3s_constraints.py
+c256-board-constraints: $(C256_BOARD_MANIFEST) $(C256_BOARD_PIN_FACTS) \
+		$(C256_BOARD_CONSTRAINTS) formal/check_c256_board.py tests/c256_board.py
+	python3 formal/check_c256_board.py $(C256_BOARD_MANIFEST) \
+		$(C256_BOARD_PIN_FACTS) --check $(C256_BOARD_CONSTRAINTS)
+	python3 tests/c256_board.py
 
-$(ULX3S_PACK_REPORT): $(MASKED_BOARD_ECP5_NETLIST) $(ULX3S_CONSTRAINTS) Makefile
+c256-board-constraints-update: $(C256_BOARD_MANIFEST) $(C256_BOARD_PIN_FACTS) \
+		formal/check_c256_board.py
+	python3 formal/check_c256_board.py $(C256_BOARD_MANIFEST) \
+		$(C256_BOARD_PIN_FACTS) --emit $(C256_BOARD_CONSTRAINTS)
+
+$(C256_BOARD_PACK_REPORT): $(MASKED_BOARD_ECP5_NETLIST) \
+		$(C256_BOARD_CONSTRAINTS) formal/check_c256_board_route.py Makefile
 	nextpnr-ecp5 --85k --package CABGA381 --speed 6 \
-		--json $(MASKED_BOARD_ECP5_NETLIST) --lpf $(ULX3S_CONSTRAINTS) \
+		--json $(MASKED_BOARD_ECP5_NETLIST) --lpf $(C256_BOARD_CONSTRAINTS) \
 		--freq 25 --seed 1 --pack-only --report $@
+	python3 formal/check_c256_board_route.py --pack-only $@
 
-ulx3s-pack: ulx3s-constraints $(ULX3S_PACK_REPORT)
+c256-board-pack: c256-board-constraints $(C256_BOARD_PACK_REPORT)
+
+c256-board-route-audit: formal/check_c256_board_route.py tests/c256_board_route.py
+	python3 tests/c256_board_route.py
+
+$(C256_BOARD_ROUTE_STAMP): $(MASKED_BOARD_ECP5_NETLIST) \
+		$(C256_BOARD_CONSTRAINTS) formal/check_c256_board_route.py Makefile
+	mkdir -p $(BUILD_DIR)
+	nextpnr-ecp5 --85k --package CABGA381 --speed 6 \
+		--json $(MASKED_BOARD_ECP5_NETLIST) --lpf $(C256_BOARD_CONSTRAINTS) \
+		--freq 25 --seed 1 --threads $(C256_BOARD_THREADS) \
+		--router $(C256_BOARD_ROUTER) --timing-allow-fail \
+		--textcfg $(C256_BOARD_ROUTE_CONFIG) --report $(C256_BOARD_ROUTE_REPORT) \
+		--write $(C256_BOARD_ROUTE_JSON) --sdf $(C256_BOARD_ROUTE_SDF) \
+		--placed-svg $(C256_BOARD_PLACED_SVG) \
+		--routed-svg $(C256_BOARD_ROUTED_SVG) --log $(C256_BOARD_ROUTE_LOG)
+	python3 formal/check_c256_board_route.py $(C256_BOARD_ROUTE_REPORT)
+	test -s $(C256_BOARD_ROUTE_CONFIG)
+	test -s $(C256_BOARD_ROUTE_JSON)
+	test -s $(C256_BOARD_ROUTE_SDF)
+	touch $@
+
+c256-board-route: c256-board-constraints c256-board-route-audit $(C256_BOARD_ROUTE_STAMP)
+
+c256-board-timing: c256-board-route
+	python3 formal/check_c256_board_route.py --require-fmax $(C256_BOARD_ROUTE_REPORT)
+
+c256-board-bitstream: c256-board-timing
+	ecppack --compress --freq 62 $(C256_BOARD_ROUTE_CONFIG) $(C256_BOARD_BITSTREAM)
+	test -s $(C256_BOARD_BITSTREAM)
 
 clean:
 	rm -rf $(BUILD_DIR) target

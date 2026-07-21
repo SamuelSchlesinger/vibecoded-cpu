@@ -1,0 +1,135 @@
+[board]
+name = "C256 Board v0"
+fpga = "LFE5U-85F-6BG381C"
+device = "LFE5U-85F"
+package = "CABGA381"
+speed = 6
+clock_mhz = 25.0
+io_standard = "LVCMOS33"
+
+[domain_banks]
+public_control = 0
+share0 = 2
+share1 = 6
+entropy = 7
+
+[[groups]]
+name = "onboard"
+domain = "public_control"
+bank = 0
+connector = "onboard"
+signals = ["clk_i", "rst_ni"]
+pins = ["A10", "A7"]
+connector_pins = []
+ground_pins = []
+
+[[groups]]
+name = "provision_control"
+domain = "public_control"
+bank = 0
+connector = "J_PROVISION_CTL"
+signals = ["provision_byte_valid_i", "provision_byte_ready_o"]
+pins = ["A8", "A9"]
+connector_pins = [1, 3]
+ground_pins = [2, 4]
+
+[[groups]]
+name = "request"
+domain = "public_control"
+bank = 0
+connector = "J_HOST_REQ"
+signals = [
+  "request_valid_i",
+  "request_ready_o",
+  "request_byte_i[0]",
+  "request_byte_i[1]",
+  "request_byte_i[2]",
+  "request_byte_i[3]",
+  "request_byte_i[4]",
+  "request_byte_i[5]",
+  "request_byte_i[6]",
+  "request_byte_i[7]",
+]
+pins = ["B10", "B11", "B8", "B9", "C10", "C11", "C6", "C7", "C8", "C9"]
+connector_pins = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+ground_pins = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20]
+
+[[groups]]
+name = "response"
+domain = "public_control"
+bank = 0
+connector = "J_HOST_RESP"
+signals = [
+  "response_valid_o",
+  "response_ready_i",
+  "response_byte_o[0]",
+  "response_byte_o[1]",
+  "response_byte_o[2]",
+  "response_byte_o[3]",
+  "response_byte_o[4]",
+  "response_byte_o[5]",
+  "response_byte_o[6]",
+  "response_byte_o[7]",
+]
+pins = ["D10", "D6", "D7", "D8", "D9", "E10", "E6", "E7", "E8", "E9"]
+connector_pins = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+ground_pins = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20]
+
+[[groups]]
+name = "entropy"
+domain = "entropy"
+bank = 7
+connector = "J_ENTROPY"
+signals = [
+  "random_byte_valid_i",
+  "random_byte_ready_o",
+  "random_byte_i[0]",
+  "random_byte_i[1]",
+  "random_byte_i[2]",
+  "random_byte_i[3]",
+  "random_byte_i[4]",
+  "random_byte_i[5]",
+  "random_byte_i[6]",
+  "random_byte_i[7]",
+]
+pins = ["A2", "B1", "A3", "B3", "B4", "B5", "C1", "C2", "C3", "C4"]
+connector_pins = [1, 3, 5, 7, 9, 11, 13, 15, 17, 19]
+ground_pins = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20]
+
+[[groups]]
+name = "share0"
+domain = "share0"
+bank = 2
+connector = "J_SHARE0"
+signals = [
+  "provision_share0_byte_i[0]",
+  "provision_share0_byte_i[1]",
+  "provision_share0_byte_i[2]",
+  "provision_share0_byte_i[3]",
+  "provision_share0_byte_i[4]",
+  "provision_share0_byte_i[5]",
+  "provision_share0_byte_i[6]",
+  "provision_share0_byte_i[7]",
+]
+pins = ["E16", "D18", "E17", "E18", "F16", "F17", "F18", "G16"]
+connector_pins = [1, 3, 5, 7, 9, 11, 13, 15]
+ground_pins = [2, 4, 6, 8, 10, 12, 14, 16]
+
+[[groups]]
+name = "share1"
+domain = "share1"
+bank = 6
+connector = "J_SHARE1"
+signals = [
+  "provision_share1_byte_i[0]",
+  "provision_share1_byte_i[1]",
+  "provision_share1_byte_i[2]",
+  "provision_share1_byte_i[3]",
+  "provision_share1_byte_i[4]",
+  "provision_share1_byte_i[5]",
+  "provision_share1_byte_i[6]",
+  "provision_share1_byte_i[7]",
+]
+pins = ["L1", "L2", "L3", "M1", "M3", "M4", "M5", "N1"]
+connector_pins = [1, 3, 5, 7, 9, 11, 13, 15]
+ground_pins = [2, 4, 6, 8, 10, 12, 14, 16]

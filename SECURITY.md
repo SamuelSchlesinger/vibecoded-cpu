@@ -138,11 +138,11 @@ treated as side-channel resistant or suitable for protecting production keys.
   models remain unproved.
 - ASIC standard-cell mapping or any placed/routed FPGA or ASIC implementation.
   The iCE40 and ECP5 artifacts close every reachable module over reviewed FPGA
-  primitives. ULX3S-85F, `LFE5U-85F-6BG381C`, its 25 MHz clock, and the 50-bit
-  logical boundary are selected as the reference, but no LPF pin assignment,
-  floorplan, placement/routing, timing, bitstream, or post-route
-  share-separation result exists. The ECP5 budget is a logic-planning gate, not
-  a device-fit claim.
+  primitives. C256 Board v0 has a checked custom `LFE5U-85F-6BG381C` package
+  assignment, a 25 MHz clock constraint, four distinct I/O-domain banks, and a
+  successful complete-design pack. No completed placement/routing, timing,
+  bitstream, post-route share-separation result, schematic, or PCB exists. The
+  package/pack result is not a physical-security claim.
 - Power, EM, timing, or fault-injection resistance on an FPGA or ASIC.
 - Physical data remanence guarantees. The current claim is a digital RTL
   overwrite schedule, not an analog erasure measurement.

@@ -64,6 +64,12 @@ C256 uses several intentionally different representations of the design:
 - `tests/ecp5_planning.py` checks the positive budget result and requires LUT
   and register overflow mutations to fail; the shell profile also requires an
   interface-overflow mutation to fail.
+- `formal/check_c256_board.py` cross-checks the C256 Board v0 manifest against
+  the exact RTL boundary, frozen ECP5 package facts, four domain banks,
+  connector returns, clock and I/O policy, and deterministically rendered LPF.
+- `tests/c256_board.py` requires nine physical-definition mutations to fail;
+  `formal/check_c256_board_route.py` and `tests/c256_board_route.py` separately
+  pin the accepted pack/route report schema and exact resource inventory.
 - `formal/c256_byte_assembler_formal.sv` proves buffer update, hold, consume,
   and erasure behavior by base checking and temporal induction.
 - `formal/c256_masked_fpga_shell_formal.sv` proves framed provisioning and
@@ -174,6 +180,11 @@ cross-checked rather than generated from one implementation.
     a laboratory-only overflow, the 142-bit shell must pass the package-I/O
     bound, and the board boundary must remain exactly 50 bits. Two raw-core and
     three shell/board planning mutations must fail.
+30. C256 Board v0 manifest, package-fact, four-bank domain, connector-return,
+    25 MHz clock, I/O policy, and generated-LPF checks with nine negative
+    mutations, plus pack/route report-schema tests with eight negative
+    mutations. The separate `make c256-board-pack` gate also runs nextpnr and
+    requires the exact 50-I/O, one-clock, LUT, and register inventory.
 
 ## Proof boundary
 
