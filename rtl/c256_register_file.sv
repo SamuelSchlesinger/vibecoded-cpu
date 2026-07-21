@@ -9,7 +9,10 @@ module c256_register_file (
     output logic         rhs_integrity_error_o,
     input  logic         write_i,
     input  logic [4:0]   write_addr_i,
-    input  logic [255:0] write_data_i
+    input  logic [255:0] write_data_i,
+    input  logic         wipe_start_i,
+    output logic         wipe_busy_o,
+    output logic         wipe_done_o
 `ifdef C256_VERIFICATION
     , input  logic [4:0]   verify_register_addr_i
     , output logic [255:0] verify_register_data_o
@@ -24,6 +27,12 @@ module c256_register_file (
     logic [255:0] register_data [0:31];
     logic [55:0] register_checks [0:31];
     logic [55:0] write_check;
+    logic wipe_write;
+    logic [4:0] wipe_write_addr;
+    logic effective_write;
+    logic [4:0] effective_write_addr;
+    logic [255:0] effective_write_data;
+    logic [55:0] effective_write_check;
     genvar register_index;
 
     assign lhs_data_o = register_data[lhs_addr_i];
@@ -46,6 +55,21 @@ module c256_register_file (
         .check_o(write_check)
     );
 
+    c256_wipe_control wipe_control (
+        .clk_i(clk_i),
+        .rst_ni(rst_ni),
+        .start_i(wipe_start_i),
+        .busy_o(wipe_busy_o),
+        .done_o(wipe_done_o),
+        .write_o(wipe_write),
+        .write_addr_o(wipe_write_addr)
+    );
+
+    assign effective_write = wipe_write || write_i;
+    assign effective_write_addr = wipe_write ? wipe_write_addr : write_addr_i;
+    assign effective_write_data = wipe_write ? 256'b0 : write_data_i;
+    assign effective_write_check = wipe_write ? 56'b0 : write_check;
+
 `ifdef C256_VERIFICATION
     assign verify_register_data_o = register_data[verify_register_addr_i];
     assign verify_register_check_o = register_checks[verify_register_addr_i];
@@ -56,14 +80,18 @@ module c256_register_file (
             c256_protected_register storage (
                 .clk_i(clk_i),
                 .rst_ni(rst_ni),
-                .write_i(write_i && write_addr_i == register_index[4:0]),
-                .write_data_i(write_data_i),
-                .write_check_i(write_check),
+                .write_i(
+                    effective_write &&
+                    effective_write_addr == register_index[4:0]
+                ),
+                .write_data_i(effective_write_data),
+                .write_check_i(effective_write_check),
                 .data_o(register_data[register_index]),
                 .check_o(register_checks[register_index])
 `ifdef C256_FAULT_INJECTION
                 , .verify_corrupt_valid_i(
                     verify_corrupt_valid_i &&
+                    !wipe_write &&
                     verify_corrupt_register_i == register_index[4:0]
                 )
                 , .verify_corrupt_bit_i(verify_corrupt_bit_i)

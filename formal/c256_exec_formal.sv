@@ -56,6 +56,8 @@ module c256_exec_formal;
                            !carry_out && !borrow_out);
             6'h11: assert(legal && write_rd && !halt && result == shifted_right[255:0] &&
                            !carry_out && !borrow_out);
+            6'h12, 6'h13: assert(legal && !write_rd && !halt && result == 0 &&
+                                  !carry_out && !borrow_out);
             6'h3f: assert(legal && !write_rd && halt && result == 0 &&
                            !carry_out && !borrow_out);
             default: assert(!legal && !write_rd && !halt && result == 0 &&

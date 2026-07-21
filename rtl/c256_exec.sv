@@ -25,6 +25,8 @@ module c256_exec (
     localparam logic [5:0] OP_WSUBB = 6'h0b;
     localparam logic [5:0] OP_WROL  = 6'h10;
     localparam logic [5:0] OP_WROR  = 6'h11;
+    localparam logic [5:0] OP_WLD   = 6'h12;
+    localparam logic [5:0] OP_WST   = 6'h13;
     localparam logic [5:0] OP_HALT  = 6'h3f;
 
     logic [256:0] arithmetic_ext;
@@ -76,6 +78,9 @@ module c256_exec (
             OP_WROR: begin
                 rotate_shifted = rotate_double >> imm_i;
                 result_o = rotate_shifted[255:0];
+            end
+            OP_WLD, OP_WST: begin
+                write_o = 1'b0;
             end
             OP_HALT: begin
                 write_o = 1'b0;

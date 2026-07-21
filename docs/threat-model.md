@@ -42,6 +42,15 @@ state are not public observations.
 7. Every masked gadget declares and receives sufficient fresh entropy.
 8. Debug and test paths cannot observe secret state in a production lifecycle.
 
+## Current enforcement boundary
+
+The current `wld` and `wst` instructions address local data memory only through
+their public eight-bit immediate. No secret register feeds the address or fetch
+control path. Program and data reads have registered fixed latency, and memory
+errors enter the same terminal fault/wipe lifecycle. Verification and
+fault-injection ports exist only behind build-time test defines; a production
+lifecycle and debug-lock implementation do not yet exist.
+
 ## Claims discipline
 
 A proof is always scoped to its explicit model. RTL functional equivalence does

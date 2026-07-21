@@ -20,6 +20,9 @@ module c256_decode_formal;
             6'h04: expected_legal = expected_legal && instruction[15:0] == 0;
             6'h05: expected_legal = expected_legal && instruction[20:8] == 0;
             6'h10, 6'h11: expected_legal = expected_legal && instruction[15:8] == 0;
+            6'h12: expected_legal = expected_legal && instruction[20:8] == 0;
+            6'h13: expected_legal = expected_legal && instruction[25:21] == 0 &&
+                                               instruction[15:8] == 0;
             6'h01, 6'h02, 6'h03, 6'h08, 6'h09, 6'h0a, 6'h0b:
                 expected_legal = expected_legal && instruction[10:0] == 0;
             default: expected_legal = 1'b0;

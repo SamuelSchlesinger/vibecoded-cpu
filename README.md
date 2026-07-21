@@ -10,6 +10,10 @@ The project is currently in its first vertical slice. The checked surface is:
 - an executable Rust architectural model and assembler;
 - independent SystemVerilog execution, decode, and sequential-core RTL;
 - a protected 32 x 256-bit register file with fail-closed integrity checking;
+- protected 256-word program and 256 x 256-bit data memories;
+- fixed-latency program fetches and `wld`/`wst` data-memory operations;
+- a coordinated 256-cycle register, flag, and data-memory wipe invoked
+  explicitly or on terminal fault;
 - randomized differential tests through Verilator; and
 - compositional formal RTL properties discharged by Yosys SMTBMC and Z3.
 

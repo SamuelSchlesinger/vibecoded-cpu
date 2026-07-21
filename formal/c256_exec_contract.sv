@@ -45,6 +45,12 @@ module c256_exec (
             6'h01, 6'h02, 6'h03, 6'h04, 6'h05,
             6'h08, 6'h09, 6'h0a, 6'h0b, 6'h10, 6'h11: begin
             end
+            6'h12, 6'h13: begin
+                result_o = '0;
+                carry_o = 1'b0;
+                borrow_o = 1'b0;
+                write_o = 1'b0;
+            end
             6'h3f: begin
                 result_o = '0;
                 carry_o = 1'b0;

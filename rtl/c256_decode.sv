@@ -19,6 +19,8 @@ module c256_decode (
     localparam logic [5:0] OP_WSUBB = 6'h0b;
     localparam logic [5:0] OP_WROL  = 6'h10;
     localparam logic [5:0] OP_WROR  = 6'h11;
+    localparam logic [5:0] OP_WLD   = 6'h12;
+    localparam logic [5:0] OP_WST   = 6'h13;
     localparam logic [5:0] OP_HALT  = 6'h3f;
 
     always_comb begin
@@ -38,6 +40,11 @@ module c256_decode (
                 legal_o = legal_o && instruction_i[20:8] == 13'b0;
             OP_WROL, OP_WROR:
                 legal_o = legal_o && instruction_i[15:8] == 8'b0;
+            OP_WLD:
+                legal_o = legal_o && instruction_i[20:8] == 13'b0;
+            OP_WST:
+                legal_o = legal_o && instruction_i[25:21] == 5'b0 &&
+                          instruction_i[15:8] == 8'b0;
             OP_WXOR, OP_WAND, OP_WOR, OP_WADD, OP_WADDC, OP_WSUB, OP_WSUBB:
                 legal_o = legal_o && instruction_i[10:0] == 11'b0;
             default:

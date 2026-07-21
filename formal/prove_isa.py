@@ -14,6 +14,8 @@ OPCODES = {
     "wsubb": 0x0B,
     "wrol": 0x10,
     "wror": 0x11,
+    "wld": 0x12,
+    "wst": 0x13,
     "halt": 0x3F,
 }
 

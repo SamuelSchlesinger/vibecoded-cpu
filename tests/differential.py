@@ -35,6 +35,8 @@ def model(opcode, lhs, rhs, immediate, carry, borrow):
         result = ((lhs << immediate) | (lhs >> ((256 - immediate) % 256))) & MASK
     elif opcode == 0x11:
         result = ((lhs >> immediate) | (lhs << ((256 - immediate) % 256))) & MASK
+    elif opcode in (0x12, 0x13):
+        write = 0
     elif opcode == 0x3F:
         write = 0
         halt = 1

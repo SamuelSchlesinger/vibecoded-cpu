@@ -33,11 +33,22 @@ instruction bits and simplifies fault and decode analysis.
 | `0x0b` | `wsubb` | `rd = rs1 - rs2 - borrow`, set borrow |
 | `0x10` | `wrol` | rotate `rs1` left by `imm8` bits |
 | `0x11` | `wror` | rotate `rs1` right by `imm8` bits |
+| `0x12` | `wld` | `rd = data_memory[imm8]` |
+| `0x13` | `wst` | `data_memory[imm8] = rs1` |
 | `0x3f` | `halt` | terminate the current program |
 
 `wadd`, `waddc`, `wsub`, and `wsubb` update the zero flag and their named
 carry/borrow flag. Other value-producing instructions update zero and clear
 carry and borrow. No revision-zero branch consumes arithmetic flags.
 
-Every listed operation has one-cycle architectural latency independent of its
-operands. This is a digital timing contract, not a power-leakage claim.
+`wld` uses `rd` and `imm8`; its source fields and reserved bits must be zero.
+`wst` uses `rs1` and `imm8`; `rd`, `rs2`, and reserved bits must be zero. The
+memory address is therefore embedded in the public instruction and cannot be
+selected by a secret register value.
+
+The streamed core retires ordinary instructions when accepted and defers memory
+instructions until their registered response. In the current machine wrapper,
+ordinary instructions, including `halt`, take exactly two clocks (fetch and
+retire); `wld` and `wst` take exactly three (fetch, issue, and response/retire).
+Latency is independent of operands and stored data. This is a digital timing
+contract, not a power-leakage claim.

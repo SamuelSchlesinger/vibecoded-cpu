@@ -9,11 +9,12 @@ explicitly released results. Secret-dependent computation remains inside C256.
 The design optimizes for auditability and a crisp verification boundary before
 throughput. It is not a 256-bit variant of the RISC-V ISA.
 
-## Planned machine state
+## Machine state and direction
 
 - 32 ordinary 256-bit wide data registers, `w0` through `w31`.
 - A small public control path and fixed-width 32-bit instructions.
-- Local 256-bit data memory with fixed access latency.
+- A 256-word protected program memory and 256 x 256-bit protected data memory,
+  both with fixed access latency.
 - Carry, borrow, and zero arithmetic flags. Secret flags cannot control public
   branches.
 - A fixed-trip-count loop mechanism.
@@ -26,12 +27,13 @@ data-dependent early exits in the cryptographic execution domain.
 
 ## Current vertical slice
 
-The current RTL contains a combinational 256-bit execution unit and a sequential
-streamed-instruction core with a protected 32-entry register file. Each accepted
-operation has one-cycle architectural latency. It implements logical operations,
-add/subtract with explicit carry/borrow, 256-bit rotations, and an eight-bit
-load-immediate operation. Noncanonical or unknown instructions cause a terminal
-fault without retirement or register modification.
+The current RTL contains a combinational 256-bit execution unit, a sequential
+core with a protected 32-entry register file, and a machine wrapper with a host
+loader and local program/data memories. It implements logical operations,
+add/subtract with explicit carry/borrow, 256-bit rotations, an eight-bit
+load-immediate operation, and fixed-latency wide loads and stores. Noncanonical
+or unknown instructions cause a terminal fault without retirement or register
+modification.
 
 Each 256-bit register is stored with 56 check bits. The word is divided into
 eight 32-bit lanes, each protected by a systematic linear `[39,32]` code with
@@ -46,9 +48,52 @@ it with a fresh result restores a valid codeword without first reporting the
 old corruption. The program counter, flags, terminal-state bits, and instruction
 path do not yet have redundant encodings.
 
-The Rust model supplies the program-level register machine, assembler, and trace
-surface. Local instruction/data memory, a loader, and secure wipe are the next
-architectural boundary; instructions are currently streamed into the RTL.
+Program memory holds 256 32-bit instructions, each protected by the same
+`[39,32]` lane code and an initialized bit. The host may load it only while the
+machine is idle. Start latches a public program length; out-of-range,
+uninitialized, or corrupt fetches fail closed. Program reads are registered and
+take one clock. Including fetch, an ordinary instruction retires in two machine
+clocks.
+
+Data memory holds 256 protected 256-bit words. Each word uses the same eight-lane
+56-bit check construction as a register and has an initialized bit. `wld` and
+`wst` use the public `imm8` field as their address, so secret registers cannot
+select a memory address. A request receives a registered response on the next
+clock; including instruction fetch and request issue, either operation retires
+in three machine clocks. An uninitialized or corrupt load faults before
+retirement. Stores atomically replace data, check bits, and initialization state.
+
+The Rust model supplies the program-level register machine, assembler, data
+memory behavior, and trace surface. The synthesizable wrapper supplies the
+minimal loader/start boundary; key sideload, entropy, fixed-trip loops, and
+released-result buffers remain future work.
+
+## Wipe lifecycle
+
+`secure_wipe_i` is an out-of-band abort request. Its rising edge suppresses
+instruction acceptance, clears the flags, zeroes the public program/count state,
+and makes the core terminal until reset. The register file overwrites one
+256-bit data word and its 56 check bits per clock, in addresses 0 through 31.
+The standalone core's `wipe_busy_o` covers this interval and `wipe_done_o`
+pulses on the final register write, exactly 32 rising edges after the accepted
+request.
+
+An instruction-decode, counter-overflow, program-fetch, data-load, or
+source-integrity fault starts the same register scrub on the faulting edge. In
+that case the fault bit and the faulting `pc`/instruction count remain available
+as public diagnostics, while registers and flags are cleared. Reset is required
+before either an explicit wipe or a faulted context can execute again. `halt`
+is terminal but does not implicitly erase state; the host must request a wipe or
+reset according to its lifecycle policy.
+
+The machine wrapper sends the same start pulse to an eight-bit wipe controller
+that overwrites all 256 data-memory data/check words and clears their initialized
+bits. Register and data scrubs run concurrently, and machine `wipe_done_o` pulses
+only on the data-memory final write, exactly 256 rising edges after the accepted
+request. Program memory is public and intentionally retained. Sideloaded keys,
+masks, entropy state, and released-result buffers do not yet exist; each must
+join the completion tree when introduced. This is a digital overwrite schedule,
+not a physical data-remanence claim.
 
 ## Verification architecture
 
@@ -64,9 +109,12 @@ The project deliberately uses independent representations:
 The temporal proof is compositional. The concrete ALU and integrity code are
 proved exhaustively in separate harnesses. The top-level sequential harness then
 uses explicit contracts that leave data values symbolic while retaining the
-proved control guarantees. Protected-register storage is proved separately by
-base checking and temporal induction. This keeps assumptions visible and avoids
-expanding the same 256-bit parity and ALU networks at every bounded time step.
+proved control guarantees. Protected-register storage and both five- and
+eight-bit wipe-controller instances are proved separately by base checking and
+temporal induction. A reduced-depth sequential data-memory proof uses a declared
+integrity contract; the concrete integrity logic is proved independently. This
+keeps assumptions visible and avoids expanding the same 256-bit parity and ALU
+networks at every bounded time step.
 
 Instruction encodings may be shared as data, but executable semantics are not
 generated into both Rust and RTL from a single implementation. This reduces

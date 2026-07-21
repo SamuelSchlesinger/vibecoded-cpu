@@ -149,6 +149,8 @@ pub enum Opcode {
     Wsubb = 0x0b,
     Wrol = 0x10,
     Wror = 0x11,
+    Wld = 0x12,
+    Wst = 0x13,
     Halt = 0x3f,
 }
 
@@ -169,6 +171,8 @@ impl TryFrom<u8> for Opcode {
             0x0b => Ok(Self::Wsubb),
             0x10 => Ok(Self::Wrol),
             0x11 => Ok(Self::Wror),
+            0x12 => Ok(Self::Wld),
+            0x13 => Ok(Self::Wst),
             0x3f => Ok(Self::Halt),
             _ => Err(format!("illegal opcode 0x{value:02x}")),
         }
@@ -219,6 +223,8 @@ impl Instruction {
             }
             Opcode::Wnot => self.rs2 != 0 || self.imm != 0,
             Opcode::Wli => self.rs1 != 0 || self.rs2 != 0,
+            Opcode::Wld => self.rs1 != 0 || self.rs2 != 0,
+            Opcode::Wst => self.rd != 0 || self.rs2 != 0,
             Opcode::Wrol | Opcode::Wror => self.rs2 != 0,
             _ => self.imm != 0,
         };
@@ -239,6 +245,8 @@ impl fmt::Display for Instruction {
             Opcode::Wli => write!(f, "wli w{}, 0x{:02x}", self.rd, self.imm),
             Opcode::Wrol => write!(f, "wrol w{}, w{}, {}", self.rd, self.rs1, self.imm),
             Opcode::Wror => write!(f, "wror w{}, w{}, {}", self.rd, self.rs1, self.imm),
+            Opcode::Wld => write!(f, "wld w{}, 0x{:02x}", self.rd, self.imm),
+            Opcode::Wst => write!(f, "wst w{}, 0x{:02x}", self.rs1, self.imm),
             opcode => {
                 let mnemonic = match opcode {
                     Opcode::Wxor => "wxor",
@@ -304,6 +312,8 @@ pub fn execute(instruction: Instruction, lhs: Word, rhs: Word, flags: Flags) -> 
         }
         Opcode::Wrol => (lhs.rotate_left(instruction.imm), false, false, true, false),
         Opcode::Wror => (lhs.rotate_right(instruction.imm), false, false, true, false),
+        Opcode::Wld => (rhs, false, false, true, false),
+        Opcode::Wst => (Word::ZERO, false, false, false, false),
     };
     ExecResult {
         value,
@@ -320,6 +330,8 @@ pub fn execute(instruction: Instruction, lhs: Word, rhs: Word, flags: Flags) -> 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Machine {
     pub registers: [Word; 32],
+    pub memory: [Word; 256],
+    pub memory_initialized: [bool; 256],
     pub flags: Flags,
     pub pc: u32,
     pub halted: bool,
@@ -329,6 +341,8 @@ impl Default for Machine {
     fn default() -> Self {
         Self {
             registers: [Word::ZERO; 32],
+            memory: [Word::ZERO; 256],
+            memory_initialized: [false; 256],
             flags: Flags::default(),
             pc: 0,
             halted: false,
@@ -342,12 +356,26 @@ impl Machine {
             return Err("machine is halted".into());
         }
         instruction.validate()?;
+        if instruction.opcode == Opcode::Wld && !self.memory_initialized[instruction.imm as usize] {
+            return Err(format!(
+                "uninitialized data memory address {}",
+                instruction.imm
+            ));
+        }
         let result = execute(
             instruction,
             self.registers[instruction.rs1 as usize],
-            self.registers[instruction.rs2 as usize],
+            if instruction.opcode == Opcode::Wld {
+                self.memory[instruction.imm as usize]
+            } else {
+                self.registers[instruction.rs2 as usize]
+            },
             self.flags,
         );
+        if instruction.opcode == Opcode::Wst {
+            self.memory[instruction.imm as usize] = self.registers[instruction.rs1 as usize];
+            self.memory_initialized[instruction.imm as usize] = true;
+        }
         if result.write_rd {
             self.registers[instruction.rd as usize] = result.value;
             self.flags = result.flags;
@@ -452,6 +480,20 @@ pub fn assemble_line(line: &str) -> Result<Option<Instruction>, String> {
             rs2: 0,
             imm: immediate(imm)?,
         },
+        ["wld", rd, imm] => Instruction {
+            opcode: Opcode::Wld,
+            rd: register(rd)?,
+            rs1: 0,
+            rs2: 0,
+            imm: immediate(imm)?,
+        },
+        ["wst", rs1, imm] => Instruction {
+            opcode: Opcode::Wst,
+            rd: 0,
+            rs1: register(rs1)?,
+            rs2: 0,
+            imm: immediate(imm)?,
+        },
         _ => return Err(format!("invalid instruction syntax: {line}")),
     };
     instruction.validate()?;
@@ -547,6 +589,8 @@ mod tests {
             "wsubb w1, w2, w3",
             "wrol w1, w2, 255",
             "wror w1, w2, 64",
+            "wld w1, 7",
+            "wst w2, 7",
             "halt",
         ];
         for text in source {
@@ -567,5 +611,22 @@ mod tests {
         assert_eq!(machine.registers[3], Word::from_u64(51));
         assert_eq!(machine.registers[4], Word::from_u64(51));
         assert!(machine.halted);
+    }
+
+    #[test]
+    fn data_memory_round_trip_and_uninitialized_rejection() {
+        let program = assemble("wli w1, 0xa5\nwst w1, 7\nwli w1, 0\nwld w2, 7\nhalt\n").unwrap();
+        let mut machine = Machine::default();
+        for instruction in program {
+            machine.step(instruction).unwrap();
+        }
+        assert_eq!(machine.memory[7], Word::from_u64(0xa5));
+        assert!(machine.memory_initialized[7]);
+        assert_eq!(machine.registers[2], Word::from_u64(0xa5));
+
+        let mut empty = Machine::default();
+        let load = assemble_line("wld w1, 8").unwrap().unwrap();
+        assert!(empty.step(load).is_err());
+        assert_eq!(empty.pc, 0);
     }
 }

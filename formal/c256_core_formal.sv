@@ -7,9 +7,17 @@ module c256_core_formal;
     (* anyseq *) logic [31:0] instruction;
 
     logic ready;
+    logic slot_ready;
     logic retire;
     logic halted;
     logic fault;
+    logic wipe_busy;
+    logic wipe_done;
+    logic wipe_start;
+    logic data_request;
+    logic data_write;
+    logic [7:0] data_addr;
+    logic [255:0] data_write_data;
     logic [31:0] pc;
     logic [31:0] instruction_count;
     logic [5:0] decoded_opcode;
@@ -21,9 +29,18 @@ module c256_core_formal;
 
     c256_core dut (
         .clk_i(clk), .rst_ni(rst_n),
+        .secure_wipe_i(1'b0),
+        .external_fault_i(1'b0),
+        .data_request_o(data_request), .data_write_o(data_write),
+        .data_addr_o(data_addr), .data_write_data_o(data_write_data),
+        .data_response_valid_i(1'b0), .data_response_data_i(256'b0),
+        .data_response_error_i(1'b0),
         .instruction_valid_i(instruction_valid), .instruction_i(instruction),
-        .instruction_ready_o(ready), .retire_o(retire), .halted_o(halted),
-        .fault_o(fault), .pc_o(pc), .instruction_count_o(instruction_count)
+        .instruction_ready_o(ready), .instruction_slot_ready_o(slot_ready),
+        .retire_o(retire), .halted_o(halted),
+        .fault_o(fault), .wipe_busy_o(wipe_busy), .wipe_done_o(wipe_done),
+        .wipe_start_o(wipe_start),
+        .pc_o(pc), .instruction_count_o(instruction_count)
     );
 
     c256_decode specification_decode (
@@ -41,7 +58,12 @@ module c256_core_formal;
         past_valid <= 1'b1;
 
         assert(!(halted && fault));
+        assert(!wipe_busy);
+        assert(!wipe_done);
+        assert(!data_request);
+        assume(decoded_opcode != 6'h12 && decoded_opcode != 6'h13);
         assert(ready == (rst_n && !halted && !fault));
+        assert(slot_ready == ready);
 
         if (past_valid && rst_n && $past(rst_n) && clk && !$past(clk)) begin
             if ($past(halted || fault)) begin
