@@ -74,4 +74,6 @@ The [architecture](docs/architecture.md), [FPGA-shell protocol](docs/fpga-shell.
 [masking model](docs/masking.md), and [verification boundary](docs/verification.md)
 are documented under `docs/`.
 The [technology-mapping boundary](docs/technology.md) separates mapped-netlist
-evidence from the physical implementation work that remains.
+evidence from the physical implementation work that remains. The
+[physical implementation roadmap](docs/physical-roadmap.md) defines the
+reference board and ordered post-synthesis gates.

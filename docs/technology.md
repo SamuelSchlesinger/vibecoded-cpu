@@ -81,6 +81,13 @@ package or board fit. The 365-I/O number is checked before reserving pins for
 power, configuration, clocks, board peripherals, or duplicated/isolated
 routing. A real target may impose a much smaller usable-pin budget.
 
+The reference physical target is now ULX3S-85F. Its 56 exposed GPIO still cannot
+carry the 142-bit shell, so the next RTL gate is a 50-bit board transport that
+serializes only public instructions, commands, counters, and status while
+retaining distinct eight-bit lanes for both shares and entropy. The interface
+budget, protocol requirements, and ordered post-synthesis gates are specified in
+[`physical-roadmap.md`](physical-roadmap.md).
+
 The next ECP5 tool boundary is Project Trellis plus `nextpnr-ecp5`, as
 documented by [nextpnr](https://github.com/YosysHQ/nextpnr). Neither
 `nextpnr-ecp5` nor `ecppack` is installed in the current environment, and the
