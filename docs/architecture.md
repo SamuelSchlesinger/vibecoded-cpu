@@ -93,10 +93,12 @@ physical leakage claim.
 `c256_masked_core_step` owns the complete combinational one-cycle transition:
 decode, entropy admission, provisioning arbitration, fault/wipe decisions,
 writeback selection, and every architectural next-state value, taking protected
-boundary responses as inputs. The `c256_masked_core` top composes that step with
-explicit state flops and the retained share-bank and masked-AND boundaries. This
-split makes the transition independently reviewable and exhaustively comparable
-before and after generic synthesis.
+boundary responses as inputs. `c256_masked_core_state` owns the pending,
+wipe-edge, retirement, terminal, PC, and instruction-count flops. The
+`c256_masked_core` top composes those two modules with the retained share-bank
+and masked-AND boundaries. This split makes both transition policy and state
+storage independently reviewable and comparable before and after generic
+synthesis.
 
 The direct `provision_*` port writes an already-shared pair only while the core
 is idle. It supports simulation and bring-up; it is not a secure key-sideload
@@ -148,8 +150,8 @@ The project deliberately uses independent representations:
 4. Yosys SMTBMC translates the RTL itself and asks Z3 to prove assertions.
 5. Yosys direct equivalence compares integrity and protected-state primitives,
    the complete protected register bank by proved-module composition, the
-   extracted masked transition, and both masked-AND modules across generic
-   synthesis.
+   extracted masked transition and state register, both masked-AND modules, and
+   the complete sequential masked core across generic synthesis.
 6. A differential test sends randomized vectors through Verilator and compares
    the results with an independent Python model.
 
@@ -186,12 +188,12 @@ wrong-bank wiring, an extra mixed gate, and a public leak all fail the gate.
 A separate equivalence gate proves the integrity encoders/checkers, protected
 register, wipe controller, register-bank selectors and write logic,
 combinational and registered masked-AND modules, and the extracted one-cycle
-masked-core transition unchanged by full generic synthesis. The 32-entry bank
-wrapper is pure wiring and is proved compositionally across those independently
-proved user-module boundaries. Negative tests alter protected state, a bank
-output, masked result data, and sequential response validity and require every
-mutation to fail. This does not yet cover the masked core's top-level state
-flops end to end.
+masked-core transition and sequential state register unchanged by full generic
+synthesis. The 32-entry bank and complete masked-core wrappers are proved
+compositionally across those independently proved user-module boundaries.
+Negative tests alter protected state, a bank output, masked result data,
+sequential response validity, public core state, and a complete-core output and
+require every mutation to fail.
 
 The next security gate is technology-specific: map to a concrete cell library,
 assign non-overlapping floorplan regions, constrain placement and routing,

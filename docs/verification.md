@@ -25,8 +25,10 @@ C256 uses several intentionally different representations of the design:
 - `rtl/c256_masked_register_file.sv` composes two named protected share banks.
 - `rtl/c256_masked_core_step.sv` defines the complete combinational masked-core
   transition, including entropy gating, writeback, and next-state selection.
-- `rtl/c256_masked_core.sv` composes that transition with explicit state flops,
-  dual-bank state, and the registered nonlinear gadget.
+- `rtl/c256_masked_core_state.sv` stores the pending, wipe-edge, retirement,
+  terminal, PC, and instruction-count state.
+- `rtl/c256_masked_core.sv` composes the transition and state modules with
+  dual-bank state and the registered nonlinear gadget.
 - `tests/differential.py` uses Python integers as an independent ALU oracle.
 - `tests/core_differential.py` independently models instruction sequencing and
   terminal faults.
@@ -108,7 +110,8 @@ cross-checked rather than generated from one implementation.
 23. RTL-to-synthesis equivalence for lane and wide integrity logic, register-bank
     selectors and write logic, the protected register, wipe controller, the
     complete bank by proved-module composition, the masked-AND network and
-    wrapper, and the combinational masked-core transition, plus four semantic
+    wrapper, the masked-core transition and state register, and the complete
+    sequential masked core by proved-module composition, plus six semantic
     mutation tests.
 24. Generic-gate synthesis of the masked core followed by two-domain taint
     propagation over every mapped top-level primitive, plus negative tests for
@@ -175,7 +178,8 @@ and wide integrity logic, bank selectors and write logic, masked-AND source
 network, and all logic inside `c256_masked_core_step` for every input; current
 core state is represented as unconstrained inputs. After asynchronous-reset
 normalization, temporal induction proves the protected-register storage
-element, wipe controller, and registered `c256_masked_and` wrapper.
+element, wipe controller, registered `c256_masked_and` wrapper, and
+`c256_masked_core_state`.
 
 The complete 32-entry bank uses a separate compositional flow. Its wrapper
 retains only the independently proved user-module boundaries and otherwise
@@ -183,10 +187,18 @@ contains wiring. Forward structural equivalence proves that wiring unchanged
 through full synthesis. The proof deliberately does not use Yosys `-icells` or
 ignore unknown cells: speculative correspondences between symmetric internal
 generic cells could be unsound. Negative tests force synthesized protected
-state, a bank output, a masked result bit, and response validity low and are
-accepted only when `equiv_status` reports an unproven cell. This covers the
-complete protected bank through explicit composition, but not the masked core's
-top-level state flops.
+state, a bank output, a masked result bit, response validity, and public core
+state low and are accepted only when `equiv_status` reports an unproven cell.
+
+The complete sequential masked core uses the same sound compositional rule.
+Its proof flow retains the already proved transition and state modules alongside
+the source-retained protected banks and registered masked-AND boundary, while
+the dual-bank glue and top-level wiring remain visible. Forward structural
+equivalence proves the complete input/output composition unchanged through full
+synthesis, and a forced synthesized `fault_o` mutation is rejected. These two
+proof-only retained boundaries are not trust boundaries in `make netlist`: the
+security netlist flattens and taint-checks the transition and state logic gate by
+gate. Only the protected banks and masked AND remain retained there.
 
 The netlist audit is a fail-closed structural analysis of the generic-gate JSON
 emitted by the locally installed Yosys. It requires exactly two retained

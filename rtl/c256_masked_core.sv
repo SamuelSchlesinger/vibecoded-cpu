@@ -51,7 +51,6 @@ module c256_masked_core (
     logic [255:0] register_write_share0;
     logic [255:0] register_write_share1;
     logic and_request_valid;
-    logic and_request_ready;
     logic and_response_valid;
     logic [255:0] and_result_share0;
     logic [255:0] and_result_share1;
@@ -67,7 +66,10 @@ module c256_masked_core (
     logic fault_d;
     logic [31:0] pc_d;
     logic [31:0] instruction_count_d;
+    /* verilator lint_off UNUSEDSIGNAL */
+    logic and_request_ready;
     logic and_issue_eligible;
+    /* verilator lint_on UNUSEDSIGNAL */
 
     c256_masked_register_file register_file (
         .clk_i(clk_i),
@@ -178,27 +180,27 @@ module c256_masked_core (
     assign formal_and_issue_eligible_o = and_issue_eligible;
 `endif
 
-    always_ff @(posedge clk_i or negedge rst_ni) begin
-        if (!rst_ni) begin
-            wipe_request_seen_q <= 1'b0;
-            pending_q <= 1'b0;
-            pending_rd_q <= '0;
-            retire_o <= 1'b0;
-            halted_o <= 1'b0;
-            fault_o <= 1'b0;
-            pc_o <= '0;
-            instruction_count_o <= '0;
-        end else begin
-            wipe_request_seen_q <= wipe_request_seen_d;
-            pending_q <= pending_d;
-            pending_rd_q <= pending_rd_d;
-            retire_o <= retire_d;
-            halted_o <= halted_d;
-            fault_o <= fault_d;
-            pc_o <= pc_d;
-            instruction_count_o <= instruction_count_d;
-        end
-    end
+    // Keep the sequential architectural state as a separately synthesized and
+    // proved boundary. Transition policy remains entirely in `step`.
+    c256_masked_core_state state (
+        .clk_i(clk_i),
+        .rst_ni(rst_ni),
+        .pending_d_i(pending_d),
+        .pending_q_o(pending_q),
+        .pending_rd_d_i(pending_rd_d),
+        .pending_rd_q_o(pending_rd_q),
+        .wipe_request_seen_d_i(wipe_request_seen_d),
+        .wipe_request_seen_q_o(wipe_request_seen_q),
+        .retire_d_i(retire_d),
+        .retire_q_o(retire_o),
+        .halted_d_i(halted_d),
+        .halted_q_o(halted_o),
+        .fault_d_i(fault_d),
+        .fault_q_o(fault_o),
+        .pc_d_i(pc_d),
+        .pc_q_o(pc_o),
+        .instruction_count_d_i(instruction_count_d),
+        .instruction_count_q_o(instruction_count_o)
+    );
 
-    wire _unused = &{1'b0, and_request_ready, and_issue_eligible};
 endmodule

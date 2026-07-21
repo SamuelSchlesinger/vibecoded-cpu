@@ -17,7 +17,8 @@ MASKED_AND_RTL := rtl/c256_masked_and_comb.sv rtl/c256_masked_and.sv
 MASKED_REGISTER_RTL := $(REGISTER_RTL) rtl/c256_masked_register_file.sv
 MASKED_CORE_RTL := $(MASKED_REGISTER_RTL) rtl/c256_decode.sv \
 	rtl/c256_control.sv rtl/c256_masked_decode.sv rtl/c256_masked_exec.sv \
-	$(MASKED_AND_RTL) rtl/c256_masked_core_step.sv rtl/c256_masked_core.sv
+	$(MASKED_AND_RTL) rtl/c256_masked_core_step.sv \
+	rtl/c256_masked_core_state.sv rtl/c256_masked_core.sv
 
 VERILATOR_BUILD_FLAGS := --cc --exe --build \
 	-CFLAGS -Wno-unknown-warning-option
@@ -125,7 +126,7 @@ formal: $(BUILD_DIR)/c256_exec.smt2
 	yosys-smtbmc -s z3 -t 1 $(BUILD_DIR)/c256_masked_exec.smt2
 	yosys -q -p 'read_verilog -formal -sv rtl/c256_decode.sv rtl/c256_masked_decode.sv formal/c256_masked_decode_formal.sv; prep -top c256_masked_decode_formal; write_smt2 -wires $(BUILD_DIR)/c256_masked_decode.smt2'
 	yosys-smtbmc -s z3 -t 1 $(BUILD_DIR)/c256_masked_decode.smt2
-	yosys -q -p 'read_verilog -formal -sv formal/c256_masked_register_file_contract.sv formal/c256_masked_and_contract.sv rtl/c256_decode.sv rtl/c256_control.sv rtl/c256_masked_decode.sv rtl/c256_masked_exec.sv rtl/c256_masked_core_step.sv rtl/c256_masked_core.sv formal/c256_masked_core_formal.sv; prep -top c256_masked_core_formal; async2sync; clk2fflogic; opt_clean; write_smt2 -wires $(BUILD_DIR)/c256_masked_core.smt2'
+	yosys -q -p 'read_verilog -formal -sv formal/c256_masked_register_file_contract.sv formal/c256_masked_and_contract.sv rtl/c256_decode.sv rtl/c256_control.sv rtl/c256_masked_decode.sv rtl/c256_masked_exec.sv rtl/c256_masked_core_step.sv rtl/c256_masked_core_state.sv rtl/c256_masked_core.sv formal/c256_masked_core_formal.sv; prep -top c256_masked_core_formal; async2sync; clk2fflogic; opt_clean; write_smt2 -wires $(BUILD_DIR)/c256_masked_core.smt2'
 	yosys-smtbmc -s z3 -t 12 --presat $(BUILD_DIR)/c256_masked_core.smt2
 	yosys -q -p 'read_verilog -formal -sv rtl/c256_wipe_control.sv formal/c256_wipe_control_formal.sv; prep -top c256_wipe_control_formal; async2sync; clk2fflogic; opt_clean; write_smt2 -wires $(BUILD_DIR)/c256_wipe_control.smt2'
 	yosys-smtbmc -s z3 -t 12 --presat $(BUILD_DIR)/c256_wipe_control.smt2

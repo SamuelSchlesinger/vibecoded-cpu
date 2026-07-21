@@ -62,10 +62,11 @@ treated as side-channel resistant or suitable for protecting production keys.
 - Exhaustive equivalence before and after full generic Yosys synthesis for the
   lane and wide integrity logic, register-bank selectors and write logic,
   protected-register storage, wipe controller, masked-AND source network and
-  registered wrapper, and the masked core's extracted combinational transition.
-  The complete 32-entry protected bank is additionally proved by composing
-  those independently proved boundaries through a wiring-only wrapper.
-  Deliberate protected-state, bank-output, masked-data, and response-valid
+  registered wrapper, the masked core's extracted combinational transition, and
+  its complete public/pending state register. The complete 32-entry protected
+  bank and complete sequential masked core are additionally proved by composing
+  those independently proved boundaries. Six deliberate protected-state,
+  bank-output, masked-data, response-valid, public-state, and core-output
   mutations are rejected by the same gate.
 - A generic-gate Yosys synthesis audit that requires exactly two retained
   protected share-bank instances and one retained masked-AND boundary. Taint
@@ -101,13 +102,6 @@ treated as side-channel resistant or suitable for protecting production keys.
   overwrite schedule, not an analog erasure measurement.
 - Secure boot, lifecycle management, debug locking, or tamper response.
 - Independent review or certification.
-- End-to-end RTL-to-netlist equivalence of the sequential masked core. The
-  standalone combinational equivalence gate covers the extracted transition and
-  the retained masked-AND module has its own sequential equivalence proof, but
-  the top-level state flops remain uncovered. Each complete 32-entry protected
-  bank is covered compositionally through independently proved selectors, write
-  logic, integrity logic, storage, and wipe control; this is not a monolithic
-  flattened proof of the complete masked core.
 - An unbounded proof of either complete sequential core. Atomic
   protected-register storage is inductive and the common control transition is
   exhaustive, but both top-level composition checks remain bounded and use

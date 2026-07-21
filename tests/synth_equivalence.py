@@ -18,6 +18,7 @@ class EquivalenceTarget:
     sources: tuple[str, ...]
     sequential: bool = False
     compositional: bool = False
+    proof_retained_cells: tuple[str, ...] = ()
     gate_mutation: str | None = None
 
 
@@ -114,6 +115,43 @@ MASKED_CORE_STEP_TARGET = EquivalenceTarget(
         "rtl/c256_masked_core_step.sv",
     ),
 )
+MASKED_CORE_STATE_TARGET = EquivalenceTarget(
+    module="c256_masked_core_state",
+    sources=("rtl/c256_masked_core_state.sv",),
+    sequential=True,
+    gate_mutation="connect -set pc_q_o[0] 1'0",
+)
+MASKED_CORE_TARGET = EquivalenceTarget(
+    module="c256_masked_core",
+    sources=(
+        "rtl/c256_integrity.sv",
+        "rtl/c256_integrity_check.sv",
+        "rtl/c256_wide_integrity_encode.sv",
+        "rtl/c256_wide_integrity_check.sv",
+        "rtl/c256_wipe_control.sv",
+        "rtl/c256_protected_register.sv",
+        "rtl/c256_register_file_select_data.sv",
+        "rtl/c256_register_file_select_check.sv",
+        "rtl/c256_register_file_write_logic.sv",
+        "rtl/c256_register_file.sv",
+        "rtl/c256_masked_register_file.sv",
+        "rtl/c256_decode.sv",
+        "rtl/c256_control.sv",
+        "rtl/c256_masked_decode.sv",
+        "rtl/c256_masked_exec.sv",
+        "rtl/c256_masked_and_comb.sv",
+        "rtl/c256_masked_and.sv",
+        "rtl/c256_masked_core_step.sv",
+        "rtl/c256_masked_core_state.sv",
+        "rtl/c256_masked_core.sv",
+    ),
+    compositional=True,
+    proof_retained_cells=(
+        "c256_masked_core/c:step",
+        "c256_masked_core/c:state",
+    ),
+    gate_mutation="connect -set fault_o 1'0",
+)
 
 TARGETS = (
     INTEGRITY_TARGET,
@@ -129,18 +167,29 @@ TARGETS = (
     MASKED_AND_COMB_TARGET,
     MASKED_AND_TARGET,
     MASKED_CORE_STEP_TARGET,
+    MASKED_CORE_STATE_TARGET,
+    MASKED_CORE_TARGET,
 )
 
 
 def yosys_script(
     target: EquivalenceTarget, *, gate_mutation: str | None = None
 ) -> str:
+    if target.proof_retained_cells and not target.compositional:
+        raise ValueError(
+            f"{target.module}: proof-retained cells require compositional mode"
+        )
     sources = " ".join(target.sources)
     commands = [
         f"read_verilog -sv {sources}",
         f"hierarchy -top {target.module}",
         "proc",
     ]
+    if target.proof_retained_cells:
+        for cell in target.proof_retained_cells:
+            commands.append(f"select -assert-count 1 {cell}")
+        cells = " ".join(target.proof_retained_cells)
+        commands.append(f"setattr -set keep_hierarchy 1 {cells}")
     if not target.compositional:
         commands.append("flatten")
     commands.extend(

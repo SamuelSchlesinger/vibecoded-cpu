@@ -95,26 +95,27 @@ leakage experiments are required before claiming side-channel resistance.
 ## RTL-to-synthesis equivalence
 
 `make equivalence` proves `c256_masked_and_comb`, the registered
-`c256_masked_and` wrapper, and `c256_masked_core_step` unchanged by the complete
-generic Yosys `synth` flow. It also proves the lane and wide integrity logic,
-register-bank selectors and write logic, protected-register storage element,
-and wipe controller used inside each share bank. The wiring-only 32-entry bank
-wrapper is then proved compositionally across those independently proved
-boundaries. The transition module includes decode, entropy admission,
-provisioning arbitration, fault and wipe decisions, share-specific writeback,
-and every architectural next-state value, while treating protected boundary
-responses as inputs. Direct SAT checks every combinational input/state
-combination. Asynchronous-reset normalization plus temporal induction covers
-the protected register and the registered gadget's acceptance, wipe,
-response-valid, and held-result state. Companion negative tests alter
-synthesized protected state, a bank output, result-share data, and response
-validity and require `equiv_status` to reject all four.
+`c256_masked_and` wrapper, `c256_masked_core_step`, and
+`c256_masked_core_state` unchanged by the complete generic Yosys `synth` flow.
+It also proves the lane and wide integrity logic, register-bank selectors and
+write logic, protected-register storage element, and wipe controller used
+inside each share bank. The 32-entry bank and complete sequential masked core
+are then proved compositionally across those independently proved boundaries.
+The transition module includes decode, entropy admission, provisioning
+arbitration, fault and wipe decisions, share-specific writeback, and every
+architectural next-state value, while treating protected boundary responses as
+inputs. Direct SAT checks every combinational input/state combination.
+Asynchronous-reset normalization plus temporal induction covers the protected
+register, public/pending core state, and the registered gadget's acceptance,
+wipe, response-valid, and held-result state. Companion negative tests alter
+synthesized protected state, a bank output, result-share data, response
+validity, public state, and a complete-core output and require `equiv_status` to
+reject all six.
 
 This is functional equivalence, not leakage equivalence. Synthesis may still
 replace a secure-looking source expression with a functionally identical but
-physically leaky gate network. The check covers each retained 32-entry bank by
-proved-module composition, but it does not yet cover the masked core's top-level
-state flops end to end.
+physically leaky gate network. The check covers each retained 32-entry bank and
+the complete sequential masked core by proved-module composition.
 
 ## Generic-gate netlist audit
 
@@ -134,7 +135,7 @@ a conservative two-domain taint propagation:
 - no other mapped primitive may combine both domains; and
 - no top-level public output may depend on either share.
 
-On the current netlist this checks 14,696 mapped top-level cells and 16,270
+On the current netlist this checks 14,711 mapped top-level cells and 16,278
 share-tainted bits with zero forbidden mixed cells. The companion mutation test
 proves the checker rejects an injected mixed gate, a cross-bank write, a removed
 hierarchy attribute, and a share wired to a public output.
@@ -144,9 +145,12 @@ separation. The retained banks and gadget are intentional trust boundaries:
 their internal behavior is covered by the corresponding RTL, formal-component,
 and concrete tests, while the taint audit covers integration around them. The
 separate equivalence gate covers the extracted combinational transition and the
-complete registered AND module, plus every security-critical primitive within
-the retained register banks, and compositionally proves each complete
-32-instance bank wrapper. Neither check establishes
+complete public/pending state register and registered AND module, plus every
+security-critical primitive within the retained register banks, and
+compositionally proves each complete 32-instance bank and the complete
+sequential masked core. The transition and public state are flattened and
+inspected by the netlist audit; they are retained only inside the separate
+equivalence flow. Neither check establishes
 glitch resistance, technology-cell behavior, floorplanning, routing distance,
 coupling, power, or EM leakage.
 
