@@ -1,0 +1,125 @@
+BLOCK RESETPATHS;
+BLOCK ASYNCPATHS;
+
+# C256 ULX3S v2.x/v3.0.x physical boundary.
+# Pin provenance: emard/ulx3s doc/constraints/ulx3s_v20.lpf at
+# commit 6a92cec6b177191c5b0f80e260013a1f8ec147dd.
+
+LOCATE COMP "clk_i" SITE "G2";
+IOBUF PORT "clk_i" PULLMODE=NONE IO_TYPE=LVCMOS33;
+FREQUENCY PORT "clk_i" 25 MHZ;
+
+# BTN_PWRn is active low and therefore directly matches rst_ni.
+LOCATE COMP "rst_ni" SITE "D6";
+IOBUF PORT "rst_ni" PULLMODE=UP IO_TYPE=LVCMOS33;
+
+# Header pairs 0..4: public request lane.
+LOCATE COMP "request_valid_i" SITE "B11";
+LOCATE COMP "request_ready_o" SITE "C11";
+LOCATE COMP "request_byte_i[0]" SITE "A10";
+LOCATE COMP "request_byte_i[1]" SITE "A11";
+LOCATE COMP "request_byte_i[2]" SITE "A9";
+LOCATE COMP "request_byte_i[3]" SITE "B10";
+LOCATE COMP "request_byte_i[4]" SITE "B9";
+LOCATE COMP "request_byte_i[5]" SITE "C10";
+LOCATE COMP "request_byte_i[6]" SITE "A7";
+LOCATE COMP "request_byte_i[7]" SITE "A8";
+IOBUF PORT "request_valid_i" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "request_ready_o" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
+IOBUF PORT "request_byte_i[0]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "request_byte_i[1]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "request_byte_i[2]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "request_byte_i[3]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "request_byte_i[4]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "request_byte_i[5]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "request_byte_i[6]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "request_byte_i[7]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+
+# Header pairs 5..9: public response lane.
+LOCATE COMP "response_valid_o" SITE "C8";
+LOCATE COMP "response_ready_i" SITE "B8";
+LOCATE COMP "response_byte_o[0]" SITE "C6";
+LOCATE COMP "response_byte_o[1]" SITE "C7";
+LOCATE COMP "response_byte_o[2]" SITE "A6";
+LOCATE COMP "response_byte_o[3]" SITE "B6";
+LOCATE COMP "response_byte_o[4]" SITE "A4";
+LOCATE COMP "response_byte_o[5]" SITE "A5";
+LOCATE COMP "response_byte_o[6]" SITE "A2";
+LOCATE COMP "response_byte_o[7]" SITE "B1";
+IOBUF PORT "response_valid_o" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
+IOBUF PORT "response_ready_i" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "response_byte_o[0]" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
+IOBUF PORT "response_byte_o[1]" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
+IOBUF PORT "response_byte_o[2]" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
+IOBUF PORT "response_byte_o[3]" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
+IOBUF PORT "response_byte_o[4]" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
+IOBUF PORT "response_byte_o[5]" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
+IOBUF PORT "response_byte_o[6]" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
+IOBUF PORT "response_byte_o[7]" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
+
+# Header pairs 10..14: entropy lane.
+LOCATE COMP "random_byte_valid_i" SITE "C4";
+LOCATE COMP "random_byte_ready_o" SITE "B4";
+LOCATE COMP "random_byte_i[0]" SITE "F4";
+LOCATE COMP "random_byte_i[1]" SITE "E3";
+LOCATE COMP "random_byte_i[2]" SITE "G3";
+LOCATE COMP "random_byte_i[3]" SITE "F3";
+LOCATE COMP "random_byte_i[4]" SITE "H4";
+LOCATE COMP "random_byte_i[5]" SITE "G5";
+LOCATE COMP "random_byte_i[6]" SITE "U18";
+LOCATE COMP "random_byte_i[7]" SITE "U17";
+IOBUF PORT "random_byte_valid_i" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "random_byte_ready_o" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
+IOBUF PORT "random_byte_i[0]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "random_byte_i[1]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "random_byte_i[2]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "random_byte_i[3]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "random_byte_i[4]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "random_byte_i[5]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "random_byte_i[6]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "random_byte_i[7]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+
+# Header pairs 15..18: provision share zero.
+LOCATE COMP "provision_share0_byte_i[0]" SITE "N17";
+LOCATE COMP "provision_share0_byte_i[1]" SITE "P16";
+LOCATE COMP "provision_share0_byte_i[2]" SITE "N16";
+LOCATE COMP "provision_share0_byte_i[3]" SITE "M17";
+LOCATE COMP "provision_share0_byte_i[4]" SITE "L16";
+LOCATE COMP "provision_share0_byte_i[5]" SITE "L17";
+LOCATE COMP "provision_share0_byte_i[6]" SITE "H18";
+LOCATE COMP "provision_share0_byte_i[7]" SITE "H17";
+IOBUF PORT "provision_share0_byte_i[0]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_share0_byte_i[1]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_share0_byte_i[2]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_share0_byte_i[3]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_share0_byte_i[4]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_share0_byte_i[5]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_share0_byte_i[6]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_share0_byte_i[7]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+
+# Header pairs 19..22: provision share one.
+LOCATE COMP "provision_share1_byte_i[0]" SITE "F17";
+LOCATE COMP "provision_share1_byte_i[1]" SITE "G18";
+LOCATE COMP "provision_share1_byte_i[2]" SITE "D18";
+LOCATE COMP "provision_share1_byte_i[3]" SITE "E17";
+LOCATE COMP "provision_share1_byte_i[4]" SITE "C18";
+LOCATE COMP "provision_share1_byte_i[5]" SITE "D17";
+LOCATE COMP "provision_share1_byte_i[6]" SITE "B15";
+LOCATE COMP "provision_share1_byte_i[7]" SITE "C15";
+IOBUF PORT "provision_share1_byte_i[0]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_share1_byte_i[1]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_share1_byte_i[2]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_share1_byte_i[3]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_share1_byte_i[4]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_share1_byte_i[5]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_share1_byte_i[6]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_share1_byte_i[7]" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+
+# Header pair 23: shared atomic provisioning handshake.
+LOCATE COMP "provision_byte_valid_i" SITE "B17";
+LOCATE COMP "provision_byte_ready_o" SITE "C17";
+IOBUF PORT "provision_byte_valid_i" PULLMODE=DOWN IO_TYPE=LVCMOS33;
+IOBUF PORT "provision_byte_ready_o" PULLMODE=NONE IO_TYPE=LVCMOS33 DRIVE=4;
+
+# Header pairs 24..27 are intentionally left unused.
+SYSCONFIG CONFIG_IOVOLTAGE=3.3 COMPRESS_CONFIG=ON MCCLK_FREQ=62 SLAVE_SPI_PORT=DISABLE MASTER_SPI_PORT=ENABLE SLAVE_PARALLEL_PORT=DISABLE;

@@ -69,21 +69,27 @@ planning results, not a routed-device result.
 1. **Board transport — complete at RTL/pre-route:** the 50-bit boundary,
    simulation, formal parser/state proof, synthesis equivalence, ECP5 structural
    audit, and planning mutations pass.
-2. **Unconstrained fit — next:** install Project Trellis, `nextpnr-ecp5`, and
-   `ecppack`; target `LFE5U-85F-6BG381C`; place and route at 25 MHz with a
-   complete LPF pin assignment.
-3. **Timing baseline:** require timing closure and archive utilization,
+2. **Physical tools, pins, and packing — complete:** Project Trellis 1.4,
+   `nextpnr-ecp5` 0.10, and `ecppack` 1.4 are installed. The exact ULX3S
+   v2.x/v3.0.x LPF assigns clock/reset and 48 exposed GPIO, enforces inactive
+   pulls, groups public/entropy/share lanes, leaves header pairs 24 through 27
+   unused, and passes five fail-closed constraint mutations. Nextpnr accepts all
+   50 package bindings, promotes the clock globally, and packs the complete
+   design into 44,620 `TRELLIS_COMB` and 21,441 `TRELLIS_FF` cells.
+3. **Unconstrained fit — next:** target `LFE5U-85F-6BG381C` and place and route
+   the complete board top at 25 MHz.
+4. **Timing baseline:** require timing closure and archive utilization,
    critical-path, clock, placement, and routing reports with exact tool
    versions.
-4. **Physical share policy:** assign share banks to non-overlapping regions,
+5. **Physical share policy:** assign share banks to non-overlapping regions,
    keep their external byte lanes in distinct pin groups, constrain the
    nonlinear gadget boundary, and review clock/reset/entropy distribution.
-5. **Post-route audit:** classify the placed/routed cells and nets, re-run
+6. **Post-route audit:** classify the placed/routed cells and nets, re-run
    domain-flow checks, detect region/routing violations, and compare the final
    logical function with the proved netlist boundary.
-6. **Bitstream and bring-up:** generate and program a bitstream, run known-answer
+7. **Bitstream and bring-up:** generate and program a bitstream, run known-answer
    and fault/wipe tests on hardware, and preserve the exact build artifacts.
-7. **Leakage campaign:** define the leakage model and measurement setup before
+8. **Leakage campaign:** define the leakage model and measurement setup before
    running fixed-versus-random power/EM tests, transition/glitch experiments,
    entropy-quality checks, and fault injection.
 

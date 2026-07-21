@@ -55,6 +55,8 @@ side-channel-resistant implementation. See
 - Yosys, including `yosys-smtbmc` and `synth_ecp5`
 - Z3
 - Surfer (optional, for waveforms)
+- Project Trellis 1.4, `nextpnr-ecp5` 0.10, and `ecppack` 1.4 for the separate
+  physical implementation flow
 
 ## Validate
 
@@ -64,7 +66,8 @@ make test
 
 Individual gates are available as `make rust-test`, `make rtl-test`,
 `make formal`, `make z3`, `make equivalence`, `make netlist`, `make ice40`,
-`make ecp5`, `make ecp5-shell`, and `make ecp5-board`.
+`make ecp5`, `make ecp5-shell`, `make ecp5-board`,
+`make ulx3s-constraints`, and `make ulx3s-pack`.
 
 ## Try the simulator
 

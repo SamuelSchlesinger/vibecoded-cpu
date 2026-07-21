@@ -96,11 +96,17 @@ structural mutations and three planning mutations, including any change to the
 exact 50-bit boundary, must fail. The protocol and lifecycle boundary are
 documented in [`board-transport.md`](board-transport.md).
 
-The next ECP5 tool boundary is Project Trellis plus `nextpnr-ecp5`, as
-documented by [nextpnr](https://github.com/YosysHQ/nextpnr). Neither
-`nextpnr-ecp5` nor `ecppack` is installed in the current environment, and the
-project has not created an LPF pin assignment or run placement, routing, timing,
-or bitstream generation for the selected board/package/clock.
+The local physical tool boundary is now Project Trellis 1.4, `ecppack` 1.4,
+and official `nextpnr-ecp5` 0.10 at commit
+`84856bd6696e91e11a0974141a09458fb33f42b8`, built for all Trellis ECP5 device
+databases. The exact LPF is derived from the official ULX3S v2.x/v3.0.x
+constraint file at commit `6a92cec6b177191c5b0f80e260013a1f8ec147dd`.
+`make ulx3s-constraints` checks all 50 pins, signal directions, inactive pulls,
+25 MHz clock, and separated header groups, then rejects five deliberate
+mutations. `make ulx3s-pack` then asks nextpnr to bind all 50 package I/O,
+promote the 25 MHz clock to one global `DCCA`, and pack the complete design. The
+current packed result uses 44,620 `TRELLIS_COMB` and 21,441 `TRELLIS_FF` cells.
+Placement, routing, timing, and bitstream generation have not yet run.
 
 ## Fail-closed checks
 
@@ -135,6 +141,7 @@ re-audit, timing closure, and leakage measurements under a declared model.
 
 For an FPGA implementation, the next tool boundary is part-specific
 place-and-route and bitstream generation. For an ASIC implementation, it is a
-real Liberty/LEF/PDK plus a place-and-route flow. The current machine has Yosys
-but not the ECP5 place-and-route/bitstream tools. The ordered board gates are
-documented in [`physical-roadmap.md`](physical-roadmap.md).
+real Liberty/LEF/PDK plus a place-and-route flow. The current machine now has
+the ECP5 place-and-route/bitstream tools and a checked pin boundary, but no
+routed artifact. The ordered board gates are documented in
+[`physical-roadmap.md`](physical-roadmap.md).

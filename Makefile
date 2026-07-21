@@ -1,4 +1,4 @@
-.PHONY: test rust-test rust-lint rtl-test formal z3 equivalence netlist ice40 ecp5 ecp5-shell ecp5-board lint clean
+.PHONY: test rust-test rust-lint rtl-test formal z3 equivalence netlist ice40 ecp5 ecp5-shell ecp5-board ulx3s-constraints ulx3s-pack lint clean
 
 BUILD_DIR := build
 
@@ -64,8 +64,10 @@ MASKED_CORE_ICE40_NETLIST := $(BUILD_DIR)/c256_masked_core_ice40_netlist.json
 MASKED_CORE_ECP5_NETLIST := $(BUILD_DIR)/c256_masked_core_ecp5_netlist.json
 MASKED_SHELL_ECP5_NETLIST := $(BUILD_DIR)/c256_masked_fpga_shell_ecp5_netlist.json
 MASKED_BOARD_ECP5_NETLIST := $(BUILD_DIR)/c256_masked_board_transport_ecp5_netlist.json
+ULX3S_CONSTRAINTS := constraints/ulx3s_v20_c256.lpf
+ULX3S_PACK_REPORT := $(BUILD_DIR)/c256_masked_board_transport_ulx3s_pack.json
 
-test: rust-lint rust-test lint rtl-test formal z3 equivalence netlist ice40 ecp5 ecp5-shell ecp5-board
+test: rust-lint rust-test lint rtl-test formal z3 equivalence netlist ice40 ecp5 ecp5-shell ecp5-board ulx3s-constraints
 
 rust-lint:
 	cargo fmt -- --check
@@ -262,6 +264,18 @@ ecp5-board: $(MASKED_BOARD_ECP5_NETLIST)
 	python3 tests/netlist_separation.py --technology ecp5 --top c256_masked_board_transport $(MASKED_BOARD_ECP5_NETLIST)
 	python3 formal/check_ecp5_planning.py --top c256_masked_board_transport $(MASKED_BOARD_ECP5_NETLIST)
 	python3 tests/ecp5_planning.py --top c256_masked_board_transport $(MASKED_BOARD_ECP5_NETLIST)
+
+ulx3s-constraints: $(ULX3S_CONSTRAINTS) \
+		formal/check_ulx3s_constraints.py tests/ulx3s_constraints.py
+	python3 formal/check_ulx3s_constraints.py $(ULX3S_CONSTRAINTS)
+	python3 tests/ulx3s_constraints.py
+
+$(ULX3S_PACK_REPORT): $(MASKED_BOARD_ECP5_NETLIST) $(ULX3S_CONSTRAINTS) Makefile
+	nextpnr-ecp5 --85k --package CABGA381 --speed 6 \
+		--json $(MASKED_BOARD_ECP5_NETLIST) --lpf $(ULX3S_CONSTRAINTS) \
+		--freq 25 --seed 1 --pack-only --report $@
+
+ulx3s-pack: ulx3s-constraints $(ULX3S_PACK_REPORT)
 
 clean:
 	rm -rf $(BUILD_DIR) target
