@@ -105,6 +105,29 @@ is idle. It supports simulation and bring-up; it is not a secure key-sideload
 path because both shares are simultaneously visible at the boundary. The masked
 top currently has no program/data memory or result-release wrapper.
 
+## Masked FPGA shell
+
+`c256_masked_fpga_shell` is a separate integration top around the raw masked
+core. It replaces the two 256-bit provisioning inputs and 256-bit entropy input
+with three distinct eight-bit lanes while retaining the public 32-bit
+instruction port. Each 256-bit word is transferred as 32 least-significant-first
+bytes.
+
+Provisioning begins with an accepted five-bit address frame while the core is
+idle. The shell then accepts both share bytes in lockstep, blocks instructions,
+holds the captured address stable, and commits the complete pair through one
+core provisioning handshake. Provision start has priority over a simultaneous
+instruction. Abort, reset, explicit wipe, halt, fault, and wipe-in-progress
+erase partial or completed provisioning frames; reset and all terminal/wipe
+conditions also erase staged entropy. A completed entropy word is erased when
+the core consumes it.
+
+The combinational arbitration policy, the two provisioning state fields, and
+the reusable byte assembler are separate modules. This makes each stateful
+boundary and the final wiring composition independently synthesis-equivalent.
+The exact transaction contract and its non-claims are documented in
+[`fpga-shell.md`](fpga-shell.md).
+
 ## Wipe lifecycle
 
 `secure_wipe_i` is an out-of-band abort request. Its rising edge suppresses
@@ -150,8 +173,9 @@ The project deliberately uses independent representations:
 4. Yosys SMTBMC translates the RTL itself and asks Z3 to prove assertions.
 5. Yosys direct equivalence compares integrity and protected-state primitives,
    the complete protected register bank by proved-module composition, the
-   extracted masked transition and state register, both masked-AND modules, and
-   the complete sequential masked core across generic synthesis.
+   extracted masked transition and state register, both masked-AND modules, the
+   complete sequential masked core, and the FPGA-shell buffering, control,
+   state, and complete composition across generic synthesis.
 6. A differential test sends randomized vectors through Verilator and compares
    the results with an independent Python model.
 
@@ -201,13 +225,12 @@ Negative tests alter protected state, a bank output, masked result data,
 sequential response validity, public core state, and a complete-core output and
 require every mutation to fail.
 
-The next security gate is physical: wrap the wide laboratory interface with a
-narrow host-facing shell, select a concrete FPGA part/package or ASIC cell
-library and PDK, assign non-overlapping floorplan regions, constrain placement
-and routing, analyze clock/reset coupling, and evaluate an explicit leakage
-model on the post-route netlist. The current FPGA primitive artifacts have no
-place-and-route step. Expanding the masked instruction set before that gate
-would enlarge an unvalidated physical surface. See
+The next security gate is physical: select a concrete FPGA part, package, board,
+clock, and pinout for the narrow shell; assign non-overlapping floorplan
+regions; constrain placement and routing; analyze clock/reset coupling; and
+evaluate an explicit leakage model on the post-route netlist. The current FPGA
+primitive artifacts have no place-and-route step. Expanding the masked
+instruction set before that gate would enlarge an unvalidated physical surface. See
 [`technology.md`](technology.md).
 
 Functional correctness, digital noninterference, masking-model proofs, and

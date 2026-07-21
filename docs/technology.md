@@ -58,9 +58,28 @@ headroom is useful for selecting a candidate, but it does not model packing,
 routing congestion, clocks, timing, or share-region constraints.
 
 The raw `c256_masked_core` has 883 port bits, while the datasheet lists at most
-365 user I/O for the family. It is an internal/laboratory interface, not a legal
-device top. A narrow serial or memory-mapped FPGA shell is therefore required
-before any package can be selected.
+365 user I/O for the family. It remains an internal/laboratory interface, not a
+legal device top.
+
+## ECP5 narrow-shell planning
+
+`make ecp5-shell` maps `c256_masked_fpga_shell`, which converts both 256-bit
+share inputs and the 256-bit entropy input to three distinct eight-bit lanes.
+The shell top has 142 port bits and therefore passes the 365-I/O pre-board
+planning bound.
+
+The current shell artifact contains 14,887 mapped integration primitives and
+66,521 instance-expanded primitives: 45,048 `LUT4`, 21,360 `TRELLIS_FF`, and
+113 `CCU2C`. The audit labels 14,391 integration bits with a share domain and
+finds no forbidden mixed primitive. It uses the same conservative 58,800 LUT4
+and register limits as the raw-core gate and passes both. Six structural
+mutations and three planning mutations, including interface overflow, must
+fail.
+
+This resolves the raw interface's logical package-I/O blocker, but it is not a
+package or board fit. The 365-I/O number is checked before reserving pins for
+power, configuration, clocks, board peripherals, or duplicated/isolated
+routing. A real target may impose a much smaller usable-pin budget.
 
 The next ECP5 tool boundary is Project Trellis plus `nextpnr-ecp5`, as
 documented by [nextpnr](https://github.com/YosysHQ/nextpnr). Neither
@@ -101,4 +120,5 @@ and leakage measurements under a declared model.
 For an FPGA implementation, the next tool boundary is part-specific
 place-and-route and bitstream generation. For an ASIC implementation, it is a
 real Liberty/LEF/PDK plus a place-and-route flow. The current machine has Yosys
-but neither physical implementation stack installed.
+but neither physical implementation stack installed. The shell protocol and
+its security boundary are documented in [`fpga-shell.md`](fpga-shell.md).

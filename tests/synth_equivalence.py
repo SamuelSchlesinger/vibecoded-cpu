@@ -121,36 +121,74 @@ MASKED_CORE_STATE_TARGET = EquivalenceTarget(
     sequential=True,
     gate_mutation="connect -set pc_q_o[0] 1'0",
 )
+BYTE_ASSEMBLER_TARGET = EquivalenceTarget(
+    module="c256_byte_assembler",
+    sources=("rtl/c256_byte_assembler.sv",),
+    sequential=True,
+    gate_mutation="connect -set word_o[0] 1'0",
+)
+MASKED_SHELL_CONTROL_TARGET = EquivalenceTarget(
+    module="c256_masked_fpga_shell_control",
+    sources=("rtl/c256_masked_fpga_shell_control.sv",),
+    gate_mutation="connect -set provision_byte_ready_o 1'0",
+)
+MASKED_SHELL_STATE_TARGET = EquivalenceTarget(
+    module="c256_masked_fpga_shell_state",
+    sources=("rtl/c256_masked_fpga_shell_state.sv",),
+    sequential=True,
+    gate_mutation="connect -set provision_active_q_o 1'0",
+)
+MASKED_CORE_SOURCES = (
+    "rtl/c256_integrity.sv",
+    "rtl/c256_integrity_check.sv",
+    "rtl/c256_wide_integrity_encode.sv",
+    "rtl/c256_wide_integrity_check.sv",
+    "rtl/c256_wipe_control.sv",
+    "rtl/c256_protected_register.sv",
+    "rtl/c256_register_file_select_data.sv",
+    "rtl/c256_register_file_select_check.sv",
+    "rtl/c256_register_file_write_logic.sv",
+    "rtl/c256_register_file.sv",
+    "rtl/c256_masked_register_file.sv",
+    "rtl/c256_decode.sv",
+    "rtl/c256_control.sv",
+    "rtl/c256_masked_decode.sv",
+    "rtl/c256_masked_exec.sv",
+    "rtl/c256_masked_and_comb.sv",
+    "rtl/c256_masked_and.sv",
+    "rtl/c256_masked_core_step.sv",
+    "rtl/c256_masked_core_state.sv",
+    "rtl/c256_masked_core.sv",
+)
 MASKED_CORE_TARGET = EquivalenceTarget(
     module="c256_masked_core",
-    sources=(
-        "rtl/c256_integrity.sv",
-        "rtl/c256_integrity_check.sv",
-        "rtl/c256_wide_integrity_encode.sv",
-        "rtl/c256_wide_integrity_check.sv",
-        "rtl/c256_wipe_control.sv",
-        "rtl/c256_protected_register.sv",
-        "rtl/c256_register_file_select_data.sv",
-        "rtl/c256_register_file_select_check.sv",
-        "rtl/c256_register_file_write_logic.sv",
-        "rtl/c256_register_file.sv",
-        "rtl/c256_masked_register_file.sv",
-        "rtl/c256_decode.sv",
-        "rtl/c256_control.sv",
-        "rtl/c256_masked_decode.sv",
-        "rtl/c256_masked_exec.sv",
-        "rtl/c256_masked_and_comb.sv",
-        "rtl/c256_masked_and.sv",
-        "rtl/c256_masked_core_step.sv",
-        "rtl/c256_masked_core_state.sv",
-        "rtl/c256_masked_core.sv",
-    ),
+    sources=MASKED_CORE_SOURCES,
     compositional=True,
     proof_retained_cells=(
         "c256_masked_core/c:step",
         "c256_masked_core/c:state",
     ),
     gate_mutation="connect -set fault_o 1'0",
+)
+MASKED_SHELL_TARGET = EquivalenceTarget(
+    module="c256_masked_fpga_shell",
+    sources=MASKED_CORE_SOURCES
+    + (
+        "rtl/c256_byte_assembler.sv",
+        "rtl/c256_masked_fpga_shell_control.sv",
+        "rtl/c256_masked_fpga_shell_state.sv",
+        "rtl/c256_masked_fpga_shell.sv",
+    ),
+    compositional=True,
+    proof_retained_cells=(
+        "c256_masked_fpga_shell/c:core",
+        "c256_masked_fpga_shell/c:provision_share0_assembler",
+        "c256_masked_fpga_shell/c:provision_share1_assembler",
+        "c256_masked_fpga_shell/c:random_assembler",
+        "c256_masked_fpga_shell/c:control",
+        "c256_masked_fpga_shell/c:state",
+    ),
+    gate_mutation="connect -set provision_byte_ready_o 1'0",
 )
 
 TARGETS = (
@@ -168,7 +206,11 @@ TARGETS = (
     MASKED_AND_TARGET,
     MASKED_CORE_STEP_TARGET,
     MASKED_CORE_STATE_TARGET,
+    BYTE_ASSEMBLER_TARGET,
+    MASKED_SHELL_CONTROL_TARGET,
+    MASKED_SHELL_STATE_TARGET,
     MASKED_CORE_TARGET,
+    MASKED_SHELL_TARGET,
 )
 
 

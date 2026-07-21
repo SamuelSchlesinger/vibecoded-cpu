@@ -11,8 +11,9 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from formal.check_netlist_separation import (
+    CORE_TOP_MODULE,
     ECP5_TECHNOLOGY,
-    TOP_MODULE,
+    TOP_MODULES,
     audit_design,
     load_design,
 )
@@ -44,16 +45,27 @@ def budget_errors(cell_types: dict[str, int]) -> list[str]:
     return errors
 
 
-def top_port_bits(design: dict[str, object]) -> int:
+def interface_errors(port_bits: int, top_module: str) -> list[str]:
+    if top_module != CORE_TOP_MODULE and port_bits > ECP5_85_MAX_IO:
+        return [
+            f"{top_module} package I/O budget exceeded: "
+            f"{port_bits} > {ECP5_85_MAX_IO}"
+        ]
+    return []
+
+
+def top_port_bits(
+    design: dict[str, object], top_module: str = CORE_TOP_MODULE
+) -> int:
     modules = design.get("modules")
     if not isinstance(modules, dict):
         raise ValueError("missing modules")
-    top = modules.get(TOP_MODULE)
+    top = modules.get(top_module)
     if not isinstance(top, dict):
-        raise ValueError(f"missing top module {TOP_MODULE}")
+        raise ValueError(f"missing top module {top_module}")
     ports = top.get("ports")
     if not isinstance(ports, dict):
-        raise ValueError(f"{TOP_MODULE}: missing ports")
+        raise ValueError(f"{top_module}: missing ports")
     return sum(
         len(details.get("bits", []))
         for details in ports.values()
@@ -66,12 +78,17 @@ def main(argv: list[str] | None = None) -> int:
         description="Check the conservative ECP5-85 logic planning budget"
     )
     parser.add_argument("netlist", type=Path)
+    parser.add_argument(
+        "--top",
+        choices=TOP_MODULES,
+        default=CORE_TOP_MODULE,
+    )
     args = parser.parse_args(argv)
 
     try:
         design = load_design(args.netlist)
-        audit = audit_design(design, ECP5_TECHNOLOGY)
-        port_bits = top_port_bits(design)
+        audit = audit_design(design, ECP5_TECHNOLOGY, args.top)
+        port_bits = top_port_bits(design, args.top)
     except (OSError, ValueError) as error:
         print(f"ecp5 planning: unable to inspect netlist: {error}", file=sys.stderr)
         return 2
@@ -83,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     errors = budget_errors(audit.hierarchy_cell_types)
+    errors += interface_errors(port_bits, args.top)
     if errors:
         print("ecp5 planning: FAILED", file=sys.stderr)
         for error in errors:
@@ -97,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
         f"TRELLIS_FF={registers}/{REGISTER_LIMIT} "
         f"({PLANNING_PERCENT}% of ECP5-85 rounded capacities)"
     )
-    if port_bits > ECP5_85_MAX_IO:
+    if args.top == CORE_TOP_MODULE and port_bits > ECP5_85_MAX_IO:
         print(
             "ecp5 interface: "
             f"{port_bits} raw port bits exceed {ECP5_85_MAX_IO} package I/O; "
@@ -105,7 +123,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     else:
         print(
-            f"ecp5 interface: {port_bits}/{ECP5_85_MAX_IO} package I/O "
+            f"ecp5 interface ({args.top}): "
+            f"{port_bits}/{ECP5_85_MAX_IO} package I/O "
             "before board pin reservations"
         )
     return 0

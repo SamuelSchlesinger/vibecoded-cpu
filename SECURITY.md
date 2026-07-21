@@ -63,15 +63,29 @@ treated as side-channel resistant or suitable for protecting production keys.
 - Exhaustive masked-profile decode and linear-recombination assertions plus a
   12-global-step compositional control proof for entropy acceptance, deferred
   AND retirement, illegal/counter faults, and terminal-state stability.
+- A 142-bit masked FPGA shell with distinct eight-bit share inputs, a separate
+  eight-bit entropy input, idle-gated address framing, 32 lockstep
+  least-significant-first share-byte transfers, atomic paired commit, and
+  instruction exclusion during a provisioning frame. Concrete tests cover
+  start priority, core-idle admission, byte order, abort, XOR/AND execution,
+  entropy consumption, explicit wipe, terminal fault, and staging erasure.
+- Base checking and temporal induction for the reusable 32-byte assembler,
+  including exact byte placement, completed-word holding, consumption, and
+  reset/clear zeroization. A compositional shell proof checks paired share
+  counts and valid bits, captured-address stability, atomic provisioning,
+  instruction exclusion, and clearing under arbitrary core handshake/status
+  behavior. A retained-staging-data mutation is rejected.
 - Exhaustive equivalence before and after full generic Yosys synthesis for the
   lane and wide integrity logic, register-bank selectors and write logic,
   protected-register storage, wipe controller, masked-AND source network and
   registered wrapper, the masked core's extracted combinational transition, and
   its complete public/pending state register. The complete 32-entry protected
   bank and complete sequential masked core are additionally proved by composing
-  those independently proved boundaries. Six deliberate protected-state,
-  bank-output, masked-data, response-valid, public-state, and core-output
-  mutations are rejected by the same gate.
+  those independently proved boundaries. The byte assembler, shell control,
+  shell state, and complete shell are covered by the same component and
+  compositional method. Ten deliberate protected-state, bank-output,
+  masked-data, response-valid, public-state, core-output, buffering, shell-state,
+  and shell-output mutations are rejected by the same gate.
 - Generic-gate, iCE40-primitive, and ECP5-primitive Yosys synthesis audits that
   require exactly two retained protected share-bank instances, one retained
   masked-AND boundary, the reviewed reachable module graph, and only classified
@@ -80,16 +94,20 @@ treated as side-channel resistant or suitable for protecting production keys.
   cross-share mixing outside the gadget, wrong-bank writes, secret-tainted
   public/control paths, or loss of hierarchy. Six deliberate mutations per
   mapping profile confirm those failures are detected.
-- An ECP5-85 logic-planning gate that checks 42,454 LUT4s and 20,568
-  `TRELLIS_FF` cells against conservative 58,800-cell limits. It separately
-  reports that the raw 883-bit masked-core interface exceeds the largest
-  package's 365 I/O and therefore requires a narrow FPGA shell.
+- An ECP5-85 logic-planning gate that checks the raw core and narrow shell
+  against conservative 58,800-cell LUT4/register limits. The shell currently
+  maps to 45,048 `LUT4`, 21,360 `TRELLIS_FF`, and 113 `CCU2C` cells. Its 142-bit
+  top-level interface passes the 365-I/O pre-board planning limit; the raw
+  883-bit core remains intentionally ineligible as a device top. The shell
+  audit checks 14,887 mapped integration cells, 66,521 hierarchy-expanded
+  primitive cells, and 14,391 share-tainted bits with zero forbidden mixing.
 
 ## Not yet established
 
 - A production-complete processor, secure key-sideload path, entropy source, or
-  entropy-health path. The masked core's direct two-share provisioning port is a
-  laboratory interface and exposes both shares at its boundary.
+  entropy-health path. The masked core's direct provisioning port and the FPGA
+  shell's separate byte lanes are laboratory interfaces: both accept externally
+  supplied shares and neither isolates long-lived keys from the host boundary.
 - Wiping of future key slots, entropy-generator state, masked memory, or
   released-result state. Current masked register and gadget-output state is
   included in the digital wipe path. Program memory is treated as public and
@@ -107,9 +125,10 @@ treated as side-channel resistant or suitable for protecting production keys.
   models remain unproved.
 - ASIC standard-cell mapping or any placed/routed FPGA or ASIC implementation.
   The iCE40 and ECP5 artifacts close every reachable module over reviewed FPGA
-  primitives, but select no package, pinout, or board and supply no floorplan,
-  placement/routing, clock-tree, timing, bitstream, or post-route
-  share-separation evidence. The ECP5 budget is a logic-planning gate, not a
+  primitives, and the narrow shell passes a package-I/O planning bound, but no
+  artifact selects a part/package, pinout, board, or clock or supplies a
+  floorplan, placement/routing, timing, bitstream, or post-route
+  share-separation result. The ECP5 budget is a logic-planning gate, not a
   device-fit claim.
 - Power, EM, timing, or fault-injection resistance on an FPGA or ASIC.
 - Physical data remanence guarantees. The current claim is a digital RTL

@@ -34,8 +34,10 @@ wipe progress are not intended public observations in a production wrapper.
 The experimental RTL has a larger laboratory surface. In particular, the masked
 core exposes both shares on `provision_*`, an external entropy valid/ready
 handshake, verification-only register readback when enabled, and wipe status.
-Those interfaces are useful for bring-up and testing but do not satisfy the
-intended production observation boundary.
+The FPGA shell narrows provisioning and entropy to distinct eight-bit lanes,
+but both shares are still supplied at its boundary. Those interfaces are useful
+for bring-up and testing but do not satisfy the intended production observation
+boundary.
 
 ## Required invariants
 
@@ -85,8 +87,9 @@ constraint anchors are not physical-separation evidence. The current profile
 therefore does not satisfy
 the mature design's glitch, transition, entropy-source, secure-provisioning,
 placed/routed, or physical requirements. Neither FPGA mapping produces a
-placed/routed bitstream; the raw ECP5 interface additionally exceeds available
-package I/O and requires a narrow shell.
+placed/routed bitstream. The 142-bit ECP5 shell passes a pre-board package-I/O
+planning bound, but no part, package, board, pinout, floorplan, or routing
+constraint has been selected.
 
 ## Claims discipline
 

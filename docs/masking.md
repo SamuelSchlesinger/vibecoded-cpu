@@ -26,6 +26,16 @@ core is idle. It exists for bring-up and verification. Because both shares cross
 this public interface together, it must not be interpreted as a secure
 key-sideload boundary.
 
+`c256_masked_fpga_shell` provides a narrower integration top. It accepts the two
+shares on distinct eight-bit lanes, captures one public register address, and
+accepts 32 byte pairs in lockstep before one atomic core write. A separate
+eight-bit lane assembles each 256-bit entropy word. The shell blocks instruction
+acceptance during a provisioning frame and erases staging registers on
+consumption, abort, reset, explicit wipe, halt, fault, or wipe-in-progress as
+applicable. Separate lanes preserve logical taint domains and reduce package
+I/O; they do not hide either share from the external host or prove physical
+separation. See [`fpga-shell.md`](fpga-shell.md).
+
 ## Boolean sharing and nonlinear gadget
 
 An unmasked value `a` is represented as two shares with
@@ -109,8 +119,15 @@ Asynchronous-reset normalization plus temporal induction covers the protected
 register, public/pending core state, and the registered gadget's acceptance,
 wipe, response-valid, and held-result state. Companion negative tests alter
 synthesized protected state, a bank output, result-share data, response
-validity, public state, and a complete-core output and require `equiv_status` to
-reject all six.
+validity, public state, a complete-core output, byte-buffer state, shell control
+and state, and a complete-shell output and require `equiv_status` to reject all
+ten.
+
+The same gate separately proves `c256_byte_assembler`,
+`c256_masked_fpga_shell_control`, and `c256_masked_fpga_shell_state`, then proves
+the complete shell composition while retaining the already proved core and
+shell components. This checks functional preservation of the narrow protocol
+through synthesis, not its physical leakage behavior.
 
 This is functional equivalence, not leakage equivalence. Synthesis may still
 replace a secure-looking source expression with a functionally identical but
@@ -150,6 +167,12 @@ mutation tests reject a mixed cell, unclassified cells at the top and within the
 retained gadget, a cross-bank write, a removed hierarchy attribute, and a share
 wired to a public output.
 
+`make ecp5-shell` applies the same audit to the package-feasible integration
+top. Its current artifact checks 14,887 mapped integration cells, 66,521
+instance-expanded primitives, and 14,391 share-tainted bits, with zero forbidden
+mixed cells. The shell inventory is 45,048 `LUT4`, 21,360 `TRELLIS_FF`, and 113
+`CCU2C`; its interface contains 142 port bits.
+
 These are structural results for the Yosys netlists, not evidence of physical
 separation. The retained banks and gadget are intentional trust boundaries:
 their internal behavior is covered by the corresponding RTL, formal-component,
@@ -164,11 +187,11 @@ equivalence flow. Neither check establishes glitch resistance, physical
 technology-cell behavior, floorplanning, routing distance, coupling, power, or
 EM leakage.
 
-Neither FPGA result is a device-fit or bitstream claim: no complete
-part/package, clock, pinout, placement, or routing configuration is selected.
-The ECP5 result additionally reports that the 883-bit laboratory interface
-requires a narrower shell. See [`technology.md`](technology.md) for the exact
-mapping boundary.
+No FPGA result is a device-fit or bitstream claim: no complete part/package,
+clock, pinout, placement, or routing configuration is selected. The raw ECP5
+core's 883-bit laboratory interface remains ineligible as a device top; the
+narrow shell passes only the pre-board 365-I/O planning bound. See
+[`technology.md`](technology.md) for the exact mapping boundary.
 
 ## Verification boundary
 

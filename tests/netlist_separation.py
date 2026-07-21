@@ -12,19 +12,22 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from formal.check_netlist_separation import (
+    CORE_TOP_MODULE,
     ECP5_TECHNOLOGY,
     GENERIC_TECHNOLOGY,
     ICE40_TECHNOLOGY,
     TECHNOLOGIES,
+    TOP_MODULES,
+    TOP_PORT_POLICIES,
     audit_design,
     load_design,
 )
 
 
 def expect_failure(
-    design: dict[str, Any], technology: str, expected: str
+    design: dict[str, Any], technology: str, top_module: str, expected: str
 ) -> None:
-    result = audit_design(design, technology)
+    result = audit_design(design, technology, top_module)
     if result.ok:
         raise AssertionError(f"mutation unexpectedly passed: {expected}")
     if not any(expected in error for error in result.errors):
@@ -109,6 +112,34 @@ def unclassified_cell_type(technology: str) -> str:
     return "$c256_unclassified"
 
 
+def boundary_cell(
+    cells: dict[str, dict[str, Any]], hdlname: str
+) -> dict[str, Any]:
+    matches = [
+        cell
+        for cell in cells.values()
+        if str(cell.get("attributes", {}).get("hdlname", "")).endswith(
+            hdlname
+        )
+    ]
+    if len(matches) != 1:
+        raise AssertionError(
+            f"expected one boundary ending in {hdlname!r}, found {len(matches)}"
+        )
+    return matches[0]
+
+
+def share_seed_bit(
+    top: dict[str, Any], top_module: str, domain: str
+) -> int:
+    policy = TOP_PORT_POLICIES[top_module]
+    port = next(name for name, (_, _, label) in policy.items() if label == domain)
+    bit = top["ports"][port]["bits"][0]
+    if not isinstance(bit, int):
+        raise AssertionError(f"{top_module}.{port}: non-integer share seed")
+    return bit
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Mutation tests for the C256 share-separation audit"
@@ -119,26 +150,33 @@ def main() -> int:
         choices=TECHNOLOGIES,
         default=GENERIC_TECHNOLOGY,
     )
+    parser.add_argument(
+        "--top",
+        choices=TOP_MODULES,
+        default=CORE_TOP_MODULE,
+    )
     args = parser.parse_args()
 
     design = load_design(args.netlist)
-    baseline = audit_design(design, args.technology)
+    baseline = audit_design(design, args.technology, args.top)
     if not baseline.ok:
         raise AssertionError(f"baseline netlist failed: {baseline.errors!r}")
 
-    top = design["modules"]["c256_masked_core"]
+    top = design["modules"][args.top]
     cells = top["cells"]
-    share0_bank = cells["register_file.share0_bank"]
-    share1_bank = cells["register_file.share1_bank"]
+    share0_bank = boundary_cell(cells, "register_file share0_bank")
+    share1_bank = boundary_cell(cells, "register_file share1_bank")
 
     injected_name = "test_forbidden_share_mixer"
     cells[injected_name] = forbidden_mixer(
         args.technology,
-        share0_bank["connections"]["lhs_data_o"][0],
-        share1_bank["connections"]["lhs_data_o"][0],
+        share_seed_bit(top, args.top, "share0"),
+        share_seed_bit(top, args.top, "share1"),
         maximum_top_bit(top) + 1,
     )
-    expect_failure(design, args.technology, "forbidden share mixing")
+    expect_failure(
+        design, args.technology, args.top, "forbidden share mixing"
+    )
     del cells[injected_name]
 
     unmapped_name = "test_unclassified_mapped_cell"
@@ -153,7 +191,9 @@ def main() -> int:
             "Y": [maximum_top_bit(top) + 1],
         },
     }
-    expect_failure(design, args.technology, "top contains non-mapped cells")
+    expect_failure(
+        design, args.technology, args.top, "top contains non-mapped cells"
+    )
     del cells[unmapped_name]
 
     gadget_implementation = design["modules"]["c256_masked_and"]["cells"]
@@ -165,7 +205,10 @@ def main() -> int:
     original_nested_type = nested_cell["type"]
     nested_cell["type"] = unclassified_cell_type(args.technology)
     expect_failure(
-        design, args.technology, "reachable hierarchy contains non-mapped cells"
+        design,
+        args.technology,
+        args.top,
+        "reachable hierarchy contains non-mapped cells",
     )
     gadget_implementation[nested_name]["type"] = original_nested_type
 
@@ -173,26 +216,29 @@ def main() -> int:
     share0_bank["connections"]["write_data_i"][0] = share1_bank[
         "connections"
     ]["lhs_data_o"][0]
-    expect_failure(design, args.technology, "share0_bank.write_data_i")
+    expect_failure(
+        design, args.technology, args.top, "share0_bank.write_data_i"
+    )
     share0_bank["connections"]["write_data_i"][0] = original_write_bit
 
     original_keep = share0_bank["attributes"].pop("keep_hierarchy")
-    expect_failure(design, args.technology, "keep_hierarchy")
+    expect_failure(design, args.technology, args.top, "keep_hierarchy")
     share0_bank["attributes"]["keep_hierarchy"] = original_keep
 
     original_fault_bit = top["ports"]["fault_o"]["bits"][0]
     top["ports"]["fault_o"]["bits"][0] = share0_bank["connections"][
         "lhs_data_o"
     ][0]
-    expect_failure(design, args.technology, "c256_masked_core.fault_o")
+    expect_failure(design, args.technology, args.top, f"{args.top}.fault_o")
     top["ports"]["fault_o"]["bits"][0] = original_fault_bit
 
-    final = audit_design(design, args.technology)
+    final = audit_design(design, args.technology, args.top)
     if not final.ok:
         raise AssertionError(f"test mutations were not restored: {final.errors!r}")
 
     print(
-        f"netlist separation tests ({args.technology}): positive design and "
+        f"netlist separation tests ({args.technology}, {args.top}): "
+        "positive design and "
         "6 fail-closed mutations passed"
     )
     return 0
